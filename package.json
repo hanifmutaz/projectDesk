@@ -27,6 +27,8 @@
     "db:seed:admin": "node --env-file-if-exists=.env --import tsx scripts/createAdmin.ts",
     "predb:seed:dev": "npm run build -w @pd/shared",
     "db:seed:dev": "node --env-file-if-exists=.env --import tsx scripts/seedDevFixture.ts",
+    "preintegration": "npm run build -w @pd/shared",
+    "integration": "node --env-file-if-exists=.env --import tsx scripts/integration.ts",
     "verify": "npm run typecheck && npm run test && npm run build"
   },
   "allowScripts": {
