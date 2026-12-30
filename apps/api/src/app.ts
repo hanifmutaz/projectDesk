@@ -12,6 +12,7 @@ import {
 } from './repo.js';
 import { LoginLimiter, SECURITY_HEADERS, SESSION_COOKIE, createSession, dropSession, parseImage, sessionAccount, type Hasher } from './security.js';
 import { sampleTickets } from './sample.js';
+import { assertIntegrations, integrationsRouter } from './integrations.js';
 import type { Env } from './env.js';
 
 type Me = Account & { sid: string };
@@ -183,6 +184,9 @@ export function createApp({ pool, env, hasher }: Deps) {
   api.post('/tickets/:id/confirm', wrap(async (req, res) => {
     const me = need(req, 'user');
     const t = await visibleRow(pool, me, req.params.id!);
+    // Tiket dari integrasi dikonfirmasi lewat aplikasi asalnya, bukan akun ProjectDesk bernama sama.
+    if ((await pool.query('SELECT 1 FROM tickets WHERE code = $1 AND origin_integration IS NOT NULL', [t.code])).rowCount)
+      throw bad('Tiket ini dikonfirmasi lewat aplikasi asalnya.', 403);
     if (t.requester !== me.name) throw bad('Hanya pemohon yang bisa mengonfirmasi tiket ini.', 403);
     const to = req.body?.status;
     if (to !== 'Closed' && to !== 'Reopened') throw bad('Status tidak valid.');
@@ -238,11 +242,16 @@ export function createApp({ pool, env, hasher }: Deps) {
       // Ganti nama di tiket dua tahap supaya pertukaran nama (A↔B) aman.
       const renames = { ...plan.renames, requester: new Map(plan.renames.requester) };
       // Ganti nama departemen juga berlaku untuk akun (departemen user baru di-set di bawah).
-      for (const [from, to] of plan.renames.department) await c.query('UPDATE accounts SET department = $2 WHERE department = $1', [from, to]);
+      for (const [from, to] of plan.renames.department) {
+        await c.query('UPDATE accounts SET department = $2 WHERE department = $1', [from, to]);
+        await c.query('UPDATE integrations SET department = $2 WHERE department = $1', [from, to]);
+      }
       if (admin.name !== plan.adminName) renames.requester.set(admin.name, plan.adminName);
       for (const [field, map] of Object.entries(renames)) {
         let i = 0; const tmp: [string, string][] = [];
-        for (const [from, to] of map) { const k = `__pdtmp_${tag}_${i++}`; tmp.push([k, to]); await c.query(`UPDATE tickets SET ${field} = $2 WHERE ${field} = $1`, [from, k]); }
+        // Pemohon eksternal (integrasi) tidak ikut ganti nama akun ProjectDesk yang kebetulan sama.
+        const only = field === 'requester' ? ' AND origin_integration IS NULL' : '';
+        for (const [from, to] of map) { const k = `__pdtmp_${tag}_${i++}`; tmp.push([k, to]); await c.query(`UPDATE tickets SET ${field} = $2 WHERE ${field} = $1${only}`, [from, k]); }
         for (const [k, to] of tmp) await c.query(`UPDATE tickets SET ${field} = $2 WHERE ${field} = $1`, [k, to]);
       }
       // Akun user: hapus, ganti nama (via nama sementara), ubah PIN, tambah baru.
@@ -266,6 +275,7 @@ export function createApp({ pool, env, hasher }: Deps) {
         }
         sort++;
       }
+      await assertIntegrations(c, plan.settings);
       await audit(c, me.name, 'settings.update', { renames: Object.fromEntries(Object.entries(renames).map(([k, m]) => [k, [...m]])) });
     });
     res.json(await state(pool, { ...me, name: plan.adminName }));
@@ -334,6 +344,7 @@ export function createApp({ pool, env, hasher }: Deps) {
       }
       await bumpSequences(c, tickets.map((t) => t.code));
       await putSettings(c, settings);
+      await assertIntegrations(c, settings);
       let sort = list.filter((a) => a.role === 'user').length;
       for (const u of newUsers) await c.query(`INSERT INTO accounts (name, role, pin_hash, sort, department) VALUES ($1, 'user', $2, $3, $4)`, [u.name, u.hash, sort++, u.department]);
       // Akun lama yang departemennya tidak ada di pengaturan hasil import → departemen pertama.
@@ -372,11 +383,18 @@ export function createApp({ pool, env, hasher }: Deps) {
     // Departemen yang masih dipakai akun/tiket tetap dipertahankan supaya akses user tidak putus.
     const inUse = [...(await usage(pool)).department!, ...(await accounts(pool)).filter((a) => a.role === 'user').map((a) => a.department)];
     const departments = [...new Set([...DEFAULT_SETTINGS.departments, ...inUse.filter(Boolean)])];
-    await tx(pool, async (c) => { await putSettings(c, { ...DEFAULT_SETTINGS, departments }); await audit(c, me.name, 'settings.default'); });
+    await tx(pool, async (c) => {
+      const next = { ...DEFAULT_SETTINGS, departments };
+      await assertIntegrations(c, next);
+      await putSettings(c, next);
+      await audit(c, me.name, 'settings.default');
+    });
     res.json(await state(pool, me));
   }));
 
   api.use(() => { throw new HttpError(404, 'Tidak ditemukan.'); });
+  // Harus sebelum /api: integrasi pakai API key, bukan cookie (tidak lewat cek CSRF/sesi).
+  app.use('/api/integrations', integrationsRouter({ pool, env }));
   app.use('/api', api);
 
   /* ---------------- Frontend ---------------- */
