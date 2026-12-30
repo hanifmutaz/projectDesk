@@ -45,27 +45,38 @@ async function as(name: string, pin: string) {
   expect(r.status).toBe(200);
   return agent;
 }
-const admin = () => as('', '1234');
+const admin = () => as('Hanif Mutaz', '1234');
 const ticket = (body: any, id: string) => body.tickets.find((t: any) => t.id === id);
 
 describe('auth', () => {
-  it('state without session exposes no tickets and no PINs', async () => {
+  it('state without session exposes no tickets, no account names, no PINs', async () => {
     const r = await request(app).get('/api/state');
     expect(r.body.session).toBeNull();
     expect(r.body.tickets).toEqual([]);
-    expect(r.body.cfg.users).toEqual([{ name: 'Andi' }, { name: 'Budi' }, { name: 'Siti' }]);
-    expect(JSON.stringify(r.body)).not.toMatch(/pin|h:1/i);
+    expect(r.body.cfg.users).toEqual([]);
+    expect(r.body.cfg.adminName).toBe('');
+    expect(JSON.stringify(r.body)).not.toMatch(/pin|h:1|Andi|Hanif/i);
   });
-  it('rejects wrong PIN and rate-limits', async () => {
+  it('login by typed name, case-insensitive', async () => {
+    const r = await request(app).post('/api/auth/login').set(H).send({ name: '  hanif mutaz ', pin: '1234' });
+    expect(r.body.session).toEqual({ role: 'admin', name: 'Hanif Mutaz' });
+    const u = await request(app).post('/api/auth/login').set(H).send({ name: 'ANDI', pin: '1111' });
+    expect(u.body.session).toEqual({ role: 'user', name: 'Andi' });
+  });
+  it('same message for unknown name and wrong PIN', async () => {
+    const a = await request(app).post('/api/auth/login').set(H).send({ name: 'Tidakada', pin: '1111' });
+    const b = await request(app).post('/api/auth/login').set(H).send({ name: 'Andi', pin: '0000' });
+    expect(a.status).toBe(401); expect(b.status).toBe(401);
+    expect(a.body.error).toBe(b.body.error);
+  });
+  it('rate-limits repeated failures', async () => {
     for (let i = 0; i < 5; i++) expect((await request(app).post('/api/auth/login').set(H).send({ name: 'Andi', pin: '0000' })).status).toBe(401);
-    const r = await request(app).post('/api/auth/login').set(H).send({ name: 'Andi', pin: '1111' });
-    expect(r.status).toBe(429);
+    expect((await request(app).post('/api/auth/login').set(H).send({ name: 'andi', pin: '1111' })).status).toBe(429);
   });
   it('sets an httpOnly strict cookie', async () => {
-    const r = await request(app).post('/api/auth/login').set(H).send({ name: '', pin: '1234' });
+    const r = await request(app).post('/api/auth/login').set(H).send({ name: 'Hanif Mutaz', pin: '1234' });
     expect(r.headers['set-cookie']![0]).toMatch(/HttpOnly/);
     expect(r.headers['set-cookie']![0]).toMatch(/SameSite=Strict/);
-    expect(r.body.session).toEqual({ role: 'admin', name: 'Hanif Mutaz' });
   });
   it('requires CSRF header for mutations', async () => {
     const a = await admin();
@@ -175,7 +186,7 @@ describe('settings & data', () => {
     expect(ticket(r.body, 'PD-024').requester).toBe('Andi P');
     expect(r.body.cfg.users.map((u: any) => u.name)).toEqual(['Andi P', 'Budi', 'Siti', 'Rudi']);
     await as('Andi P', '1111');
-    await as('Rudi', '5555');
+    await as('rudi', '5555');
   });
   it('changing a user PIN logs that user out', async () => {
     const u = await as('Budi', '2222');
@@ -216,6 +227,7 @@ describe('settings & data', () => {
     const r = await request(app).get('/');
     expect(r.status).toBe(200);
     expect(r.text).toContain('<script src="app.js?v=');
+    expect(r.text).toContain('<script src="theme.js?v=');
     expect(r.headers['content-security-policy']).toContain("script-src 'self'");
   });
 });

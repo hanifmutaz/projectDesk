@@ -23,7 +23,9 @@
     "test:e2e": "python scripts/e2e/style_parity.py && python scripts/e2e/flows.py",
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m apps/api/migrations -d PROJECTDESK_DATABASE_URL --migration-file-language sql",
     "db:migrate:down": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js down -m apps/api/migrations -d PROJECTDESK_DATABASE_URL --migration-file-language sql",
+    "predb:seed:admin": "npm run build -w @pd/shared",
     "db:seed:admin": "node --env-file-if-exists=.env --import tsx scripts/createAdmin.ts",
+    "predb:seed:dev": "npm run build -w @pd/shared",
     "db:seed:dev": "node --env-file-if-exists=.env --import tsx scripts/seedDevFixture.ts",
     "verify": "npm run typecheck && npm run test && npm run build"
   },

@@ -20,6 +20,7 @@ declare module 'express-serve-static-core' { interface Request { me?: Me | null 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 const bad = (msg: string, status = 422) => new HttpError(status, msg);
+const LOGIN_FAIL = 'Nama akun atau PIN salah';
 
 export interface Deps { pool: Pool; env: Env; hasher: Hasher }
 
@@ -54,10 +55,10 @@ export function createApp({ pool, env, hasher }: Deps) {
 
   async function state(q: Q, me: Me | null | undefined) {
     const settings = await getSettings(q);
+    // Sebelum login: daftar nama akun TIDAK dikirim (nama diketik manual di halaman login).
+    if (!me) return { session: null, cfg: { ...settings, adminName: '', users: [] }, tickets: [] };
     const list = await accounts(q);
-    const admin = adminOf(list);
-    const cfg = { ...settings, adminName: admin?.name ?? '', users: list.filter((a) => a.role === 'user').map((a) => ({ name: a.name })) };
-    if (!me) return { session: null, cfg, tickets: [] };
+    const cfg = { ...settings, adminName: adminOf(list)?.name ?? '', users: list.filter((a) => a.role === 'user').map((a) => ({ name: a.name })) };
     const rows = await ticketRows(q, me.role === 'admin' ? undefined : me.name);
     return { session: { role: me.role, name: me.name }, cfg, tickets: await toDtos(q, rows) };
   }
@@ -72,13 +73,14 @@ export function createApp({ pool, env, hasher }: Deps) {
   /* ---- Auth ---- */
   api.post('/auth/login', wrap(async (req, res) => {
     const name = str(req.body?.name), pin = typeof req.body?.pin === 'string' ? req.body.pin : '';
-    const ip = req.ip ?? 'unknown';
-    if (limiter.blocked(ip, name)) throw bad('Terlalu banyak percobaan. Coba lagi dalam 15 menit.', 429);
-    const list = await accounts(pool);
-    const acc = name ? list.find((a) => a.role === 'user' && a.name === name) : adminOf(list);
+    const key = name.toLowerCase(), ip = req.ip ?? 'unknown';
+    if (!name || !pin) throw bad('Isi nama akun dan PIN.');
+    if (limiter.blocked(ip, key)) throw bad('Terlalu banyak percobaan. Coba lagi dalam 15 menit.', 429);
+    // Nama tidak peka huruf besar/kecil: "andi" = "Andi".
+    const acc = (await accounts(pool)).find((a) => a.name.toLowerCase() === key);
     const ok = acc && pin.length <= LIMITS.pinMax ? await hasher.verify(acc.pin_hash, pin) : false;
-    if (!acc || !ok) { limiter.fail(ip, name); throw bad('PIN salah', 401); }
-    limiter.ok(ip, name);
+    if (!acc || !ok) { limiter.fail(ip, key); throw bad(LOGIN_FAIL, 401); }
+    limiter.ok(ip, key);
     if (req.me) await dropSession(pool, req.cookies?.[SESSION_COOKIE]);
     const s = await createSession(pool, acc.id, env.sessionHours);
     res.cookie(SESSION_COOKIE, s.token, { httpOnly: true, sameSite: 'strict', secure: env.cookieSecure, path: '/', expires: s.expires });
@@ -239,7 +241,6 @@ export function createApp({ pool, env, hasher }: Deps) {
       const keep = new Set(plan.users.map((u) => u.old).filter(Boolean));
       for (const u of users) if (!keep.has(u.name)) await c.query('DELETE FROM accounts WHERE id = $1', [u.id]);
       for (const u of users) if (keep.has(u.name)) await c.query('UPDATE accounts SET name = $2 WHERE id = $1', [u.id, `__pdtmp_${tag}_u${u.id}`]);
-      await c.query('UPDATE accounts SET name = $2 WHERE id = $1', [admin.id, `__pdtmp_${tag}_admin`]);
       await c.query('UPDATE accounts SET name = $2, updated_at = now() WHERE id = $1', [admin.id, plan.adminName]);
       if (adminHash) {
         await c.query('UPDATE accounts SET pin_hash = $2 WHERE id = $1', [admin.id, adminHash]);
@@ -270,7 +271,7 @@ export function createApp({ pool, env, hasher }: Deps) {
     await audit(pool, me.name, 'data.export', { tickets: st.tickets.length });
     res.json({
       format: 'projectdesk-backup', version: 1, exportedAt: new Date().toISOString(), cfg: st.cfg,
-      tickets: st.tickets.map(({ hasImage: _h, version: _v, ...t }) => ({ ...t, comments: t.comments.map((c) => ({ ...c, time: c.time })), ...(img.has(t.id) ? { image: img.get(t.id) } : {}) })),
+      tickets: st.tickets.map(({ hasImage: _h, version: _v, ...t }) => ({ ...t, ...(img.has(t.id) ? { image: img.get(t.id) } : {}) })),
     });
   }));
 
@@ -301,12 +302,11 @@ export function createApp({ pool, env, hasher }: Deps) {
     }
     const settings = normalizeSettings(data.cfg);
     const list = await accounts(pool);
-    const admin = adminOf(list)!;
     const newUsers: { name: string; hash: string }[] = [], skipped: string[] = [];
     if (Array.isArray(data.cfg.users)) {
       for (const u of data.cfg.users) {
         const name = str(u?.name);
-        if (!name || name.length > LIMITS.listName || name === admin.name || list.some((a) => a.name === name) || newUsers.some((x) => x.name === name)) continue;
+        if (!name || name.length > LIMITS.listName || list.some((a) => a.name.toLowerCase() === name.toLowerCase()) || newUsers.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
         const pin = str(u?.pin);
         if (pin.length >= LIMITS.pinMin && pin.length <= LIMITS.pinMax) newUsers.push({ name, hash: await hasher.hash(pin) });
         else skipped.push(name);
@@ -364,14 +364,11 @@ export function createApp({ pool, env, hasher }: Deps) {
   app.use('/api', api);
 
   /* ---------------- Frontend ---------------- */
-  app.use(express.static(env.webDist, {
-    index: 'index.html',
-    setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
-  }));
+  app.use(express.static(env.webDist, { index: 'index.html', setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...err.extra });
-    const e = err as { type?: string; status?: number };
+    const e = err as { type?: string };
     if (e?.type === 'entity.too.large') return res.status(413).json({ error: 'Data terlalu besar.' });
     if (e?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Format data tidak valid.' });
     console.error(err);
@@ -379,4 +376,3 @@ export function createApp({ pool, env, hasher }: Deps) {
   });
   return app;
 }
-

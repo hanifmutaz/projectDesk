@@ -57,7 +57,7 @@ export const isStatus = (s: unknown): s is Status => typeof s === 'string' && (S
 export const isDone = (s: Status) => s === 'Done' || s === 'Closed';
 export const isInactive = (s: Status) => isDone(s) || s === 'Rejected';
 
-/* ---------- Tanggal (string YYYY-MM-DD, tidak memakai Date DB agar bebas geser timezone) ---------- */
+/* ---------- Tanggal (string YYYY-MM-DD, bebas geser timezone) ---------- */
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function isIsoDate(v: unknown): v is string {
   if (typeof v !== 'string' || !ISO_DATE.test(v)) return false;

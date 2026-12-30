@@ -31,7 +31,7 @@ function applyConfig() {
   TYPES = cfg.types;
   Object.assign(LABEL, cfg.labels);
   const st = document.documentElement.style;
-  st.setProperty('--brand', cfg.accent); st.setProperty('--brand-soft', cfg.accent + '1a');
+  st.setProperty('--accent', cfg.accent); st.setProperty('--accent-soft', cfg.accent + '1a');
   document.title = cfg.appName + ' — Ticket Workspace';
 }
 function merge(saved) { return {...clone(DEFAULTS), ...saved, charts:{...DEFAULTS.charts, ...saved?.charts}, labels:{...DEFAULTS.labels, ...saved?.labels}}; }
@@ -57,8 +57,8 @@ function setSession(account) {
 }
 function loginView() {
   return `<form id="login-form"><svg class="hrs" viewBox="0 0 147 80" role="img" aria-label="Hirose"><path transform="translate(41,0)" d="M0 0 C5.2658008 -0.06915205 10.53000412 -0.12879947 15.79589844 -0.16479492 C17.58436443 -0.17981184 19.37279403 -0.20023158 21.16113281 -0.22631836 C23.74293031 -0.26301615 26.32423779 -0.27979745 28.90625 -0.29296875 C29.69616333 -0.30845261 30.48607666 -0.32393646 31.29992676 -0.33988953 C38.03827757 -0.34189807 43.45081302 1.0049841 48.875 5.25 C54.3230026 12.30035631 53.60347856 21.52427879 53 30 C51.99377637 34.7065299 50.14728694 38.72369854 48 43 C57.97288613 56.14299484 57.97288613 56.14299484 72.5390625 62.41796875 C78.40124565 62.78154515 84.15491797 62.52417825 90 62 C90 56.39 90 50.78 90 45 C84.71970903 45.1569867 84.71970903 45.1569867 79.44116211 45.36035156 C74.06612567 45.4401629 70.13298635 44.56693382 66 41 C61.34463276 35.14300388 61.38841199 29.73256618 61.5 22.4375 C61.47679688 20.91479492 61.47679688 20.91479492 61.453125 19.36132812 C61.4840652 13.44014768 61.80985028 9.53234529 66 5 C70.64486517 1.25246756 74.20270707 0.4407726 80.0234375 0.609375 C80.76961334 0.61503479 81.51578918 0.62069458 82.28457642 0.62652588 C84.64872637 0.64877102 87.01131459 0.69894016 89.375 0.75 C90.98565507 0.77008056 92.59633409 0.7883286 94.20703125 0.8046875 C98.13909448 0.84518249 102.0678165 0.92348183 106 1 C106 6.28 106 11.56 106 17 C96.76 17 87.52 17 78 17 C78 20.96 78 24.92 78 29 C79.22976562 28.95359375 80.45953125 28.9071875 81.7265625 28.859375 C83.3593506 28.82183964 84.99216511 28.78544138 86.625 28.75 C87.43324219 28.71648438 88.24148437 28.68296875 89.07421875 28.6484375 C94.54978315 28.55940393 97.78468677 29.16789706 102 33 C107.09196326 39.29505607 106.56778078 45.72464036 106.4375 53.5625 C106.44458984 54.76841797 106.45167969 55.97433594 106.45898438 57.21679688 C106.41474988 63.3790018 106.20868853 67.58854607 103 73 C94.08736549 81.04310919 79.73311767 79.47547637 68.265625 79.13671875 C60.9834982 78.75826712 56.17795592 77.40566504 50.71313477 72.25927734 C48.16782013 69.34184427 45.84868437 66.33718371 43.64013672 63.15820312 C40.2948883 58.75629839 35.9207191 55.39311416 31.46875 52.1640625 C28.4818083 49.82903268 26.31691404 47.85916904 25.65625 43.98339844 C25.31118877 38.96491413 25.59035729 34.00674425 26 29 C29.3 29 32.6 29 36 29 C36 25.04 36 21.08 36 17 C29.73 17 23.46 17 17 17 C17 31.85 17 46.7 17 62 C19.31 62 21.62 62 24 62 C24 67.28 24 72.56 24 78 C16.08 78 8.16 78 0 78 C0 67.11 0 56.22 0 45 C-5.61 45 -11.22 45 -17 45 C-17 55.89 -17 66.78 -17 78 C-24.92 78 -32.84 78 -41 78 C-41 72.72 -41 67.44 -41 62 C-38.36 62 -35.72 62 -33 62 C-33 47.15 -33 32.3 -33 17 C-35.64 17 -38.28 17 -41 17 C-41 11.72 -41 6.44 -41 1 C-33.08 1 -25.16 1 -17 1 C-17 10.24 -17 19.48 -17 29 C-11.39 29 -5.78 29 0 29 C0 19.43 0 9.86 0 0 Z "/></svg><h1>${esc(cfg.appName)}</h1>
-    <div class="fg"><label for="account">Akun</label><select id="account"><option value="">${esc(cfg.adminName)} (Admin)</option>${opts(cfg.users.map(u => u.name))}</select></div>
-    <div class="fg"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" required></div>
+    <div class="fg"><label for="account">Akun</label><input id="account" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40" required></div>
+    <div class="fg"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
     <div class="err" id="err" role="alert"></div><button class="btn pri">Masuk</button></form>`;
 }
 async function login() {
@@ -66,9 +66,9 @@ async function login() {
   if (btn.disabled) return;
   btn.disabled = true;
   try {
-    applyState(await api('POST', 'api/auth/login', {name: $('#account').value, pin: $('#pin').value}));
+    applyState(await api('POST', 'api/auth/login', {name: $('#account').value.trim(), pin: $('#pin').value}));
     lastView = null; history.replaceState(null, '', location.pathname); render();
-  } catch (e) { $('#err').textContent = e.message; $('#pin').value = ''; }
+  } catch (e) { $('#err').textContent = e.message; $('#pin').value = ''; $('#pin').focus(); }
   finally { btn.disabled = false; }
 }
 
@@ -495,10 +495,29 @@ document.addEventListener('drop', e => {
   if (t && !group.includes(t.status)) changeStatus(t, target, `${t.id} → ${LABEL[target]}`); else render();
 });
 
+// ---------- Mode gelap ----------
+// Pilihan disimpan di browser; tanpa pilihan, mengikuti pengaturan perangkat (lihat theme.js).
+const THEME_ICON = {
+  dark:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>',
+  light:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>'
+};
+function paintTheme() {
+  const dark = document.documentElement.dataset.theme === 'dark', b = $('#theme');
+  b.innerHTML = dark ? THEME_ICON.light : THEME_ICON.dark;
+  b.title = b.ariaLabel = dark ? 'Mode terang' : 'Mode gelap';
+}
+$('#theme').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('projectdesk_theme', next); } catch {}
+  paintTheme();
+});
+paintTheme();
+
 // Sinkronisasi berkala supaya perubahan dari user/perangkat lain ikut tampil.
 // Tidak me-render ulang saat user sedang mengetik agar isian tidak hilang.
 function safeToRerender() {
-  if (!logged) return !$('#pin')?.value;
+  if (!logged) return !$('#pin')?.value && !$('#account')?.value;
   const {page} = route();
   if (page === 'new' || page === 'settings') return false;
   const a = document.activeElement;

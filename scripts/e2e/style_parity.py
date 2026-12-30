@@ -1,9 +1,9 @@
 """
-Bandingkan tampilan production dengan prototype (piksel per piksel).
+Bandingkan tampilan production (mode terang) dengan prototype, piksel per piksel.
 
 Prasyarat: server dev berjalan (`npm run dev:mem`) di BASE_URL (default http://localhost:3020).
 Prototype dibuka langsung dari file HTML (scripts/e2e/prototype/ProjectDesk_prototype.html).
-Keduanya memakai data contoh yang sama (tanggal relatif terhadap hari ini).
+Mode gelap tidak ada di prototype — screenshot-nya disimpan di folder laporan untuk dicek manual.
 """
 import io, os, sys
 from pathlib import Path
@@ -14,8 +14,8 @@ BASE = os.environ.get('BASE_URL', 'http://localhost:3020/')
 PROTO = (Path(__file__).parent / 'prototype' / 'ProjectDesk_prototype.html').resolve().as_uri()
 OUT = Path(os.environ.get('PARITY_OUT', 'parity-report'))
 OUT.mkdir(exist_ok=True)
+ADMIN = os.environ.get('E2E_ADMIN', 'Hanif Mutaz')
 
-# (nama, akun, pin, hash, viewport)
 DESK, MOBILE = (1366, 900), (390, 844)
 CASES = [
     ('login', None, None, '', DESK),
@@ -34,22 +34,30 @@ CASES = [
     ('mobile-admin-tickets', '', '1234', '#tickets', MOBILE),
     ('mobile-user-new', 'Andi', '1111', '#new', MOBILE),
 ]
-# Perbedaan yang disengaja: kolom PIN di Pengaturan tidak lagi menampilkan PIN asli (PIN disimpan ter-hash).
-ALLOWED = {'admin-settings': 0.02}
+# Perbedaan yang disengaja:
+#  - login: kolom "Akun" diketik (bukan dropdown)
+#  - settings: kolom PIN tidak menampilkan PIN asli (PIN disimpan ter-hash)
+ALLOWED = {'login': 0.01, 'admin-settings': 0.02}
 
-def shot(browser, base, account, pin, hash_, vp):
-    ctx = browser.new_context(viewport={'width': vp[0], 'height': vp[1]}, reduced_motion='reduce', locale='id-ID', timezone_id='Asia/Jakarta')
+def shot(browser, base, account, pin, hash_, vp, theme='light'):
+    ctx = browser.new_context(viewport={'width': vp[0], 'height': vp[1]}, reduced_motion='reduce', locale='id-ID',
+                              timezone_id='Asia/Jakarta', color_scheme=theme)
     page = ctx.new_page()
     page.goto(base)
     page.wait_for_selector('#login-form')
     if account is not None:
-        page.select_option('#account', account)
+        if page.locator('select#account').count():
+            page.select_option('#account', account)
+        else:
+            page.fill('#account', account or ADMIN)
         page.fill('#pin', pin)
         page.click('#login-form button')
         page.wait_for_selector('.app:not([hidden])')
         if hash_:
             page.evaluate(f"location.hash = '{hash_}'")
         page.wait_for_timeout(500)
+    if base == BASE and theme == 'light':
+        page.add_style_tag(content='#theme{display:none!important}')  # tombol tema = fitur baru, tidak ada di prototype
     page.mouse.move(0, 0)
     page.wait_for_timeout(300)
     img = Image.open(io.BytesIO(page.screenshot(full_page=True))).convert('RGB')
@@ -74,6 +82,8 @@ with sync_playwright() as p:
             side = Image.new('RGB', (a.width * 3, a.height), 'white')
             side.paste(a, (0, 0)); side.paste(b, (a.width, 0)); side.paste(Image.merge('RGB', (diff, Image.new('L', a.size), Image.new('L', a.size))), (a.width * 2, 0))
             side.save(OUT / f'{name}.png')
+        shot(browser, BASE, acc, pin, hash_, vp, theme='dark').save(OUT / f'dark-{name}.png')
     browser.close()
 print('\nSEMUA SAMA DENGAN PROTOTYPE' if not fails else f'\n{fails} halaman berbeda — lihat folder {OUT}/ (kiri: prototype, tengah: production, kanan: selisih)')
+print(f'Screenshot mode gelap: {OUT}/dark-*.png')
 sys.exit(1 if fails else 0)

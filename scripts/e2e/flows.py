@@ -1,12 +1,13 @@
 """
-Uji alur end-to-end di browser terhadap server production/dev (`npm run dev:mem`, data contoh segar).
-Mencakup: login, buat tiket + lampiran, kelola status, kanban drag-and-drop, konfirmasi user,
-komentar, konflik edit bersamaan, sinkronisasi antar perangkat, pengaturan akun, logout.
+Uji alur end-to-end di browser terhadap server (`npm run dev:mem`, data contoh segar).
+Mencakup: login (nama diketik), buat tiket + lampiran, kelola status, kanban drag-and-drop,
+konfirmasi user, komentar, konflik edit bersamaan, pengaturan akun, mode gelap, logout.
 """
 import base64, os, sys, tempfile
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get('BASE_URL', 'http://localhost:3020/')
+ADMIN = os.environ.get('E2E_ADMIN', 'Hanif Mutaz')
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
 errors = []
 step = lambda s: print('  ✓', s)
@@ -22,7 +23,7 @@ def ctx(browser, mobile=False):
 def login(p, account, pin):
     p.goto(BASE)
     p.wait_for_selector('#login-form')
-    p.select_option('#account', account)
+    p.fill('#account', account)
     p.fill('#pin', pin)
     p.click('#login-form button')
     p.wait_for_selector('.app:not([hidden])')
@@ -38,12 +39,13 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROME_PATH') or None)
     print('Alur production:')
 
-    u = ctx(b)
     p0 = ctx(b); p0.goto(BASE); p0.wait_for_selector('#login-form')
-    p0.select_option('#account', 'Andi'); p0.fill('#pin', '0000'); p0.click('#login-form button')
-    expect(p0.locator('#err')).to_have_text('PIN salah'); step('PIN salah ditolak')
+    expect(p0.locator('select#account')).to_have_count(0)
+    p0.fill('#account', 'Andi'); p0.fill('#pin', '0000'); p0.click('#login-form button')
+    expect(p0.locator('#err')).to_have_text('Nama akun atau PIN salah'); step('login: nama diketik, PIN salah ditolak')
 
-    login(u, 'Andi', '1111'); step('user login')
+    u = ctx(b)
+    login(u, 'andi', '1111'); step('user login (huruf kecil tetap bisa)')
     expect(u.locator('h1')).to_contain_text('Halo, Andi')
     go(u, '#new')
     expect(u.locator('#due')).to_have_count(0); expect(u.locator('#priority')).to_have_count(0); step('form user tanpa prioritas/target')
@@ -60,7 +62,7 @@ with sync_playwright() as pw:
     expect(u.locator('.log')).to_contain_text('Tiket dibuat'); step('user buat tiket + screenshot')
 
     a = ctx(b)
-    login(a, '', '1234'); step('admin login')
+    login(a, ADMIN, '1234'); step('admin login')
     go(a, '#tickets'); expect(a.locator('tr[data-open="PD-025"]')).to_be_visible(); step('tiket user muncul di admin')
     go(a, '#detail/PD-024')
     a.select_option('#dstatus', 'Done'); a.click('#save')
@@ -87,7 +89,7 @@ with sync_playwright() as pw:
     u.click('[data-confirm="Closed"]')
     expect(u.locator('#view .pill').first).to_have_text('Ditutup'); step('user komentar + konfirmasi tutup tiket')
 
-    a2 = ctx(b, mobile=True); login(a2, '', '1234')
+    a2 = ctx(b, mobile=True); login(a2, ADMIN, '1234')
     go(a, '#detail/PD-021'); go(a2, '#detail/PD-021')
     a2.select_option('#dstatus', 'Testing'); a2.click('#save'); toast(a2, 'Perubahan disimpan')
     a.select_option('#dstatus', 'On Hold'); a.click('#save')
@@ -99,6 +101,16 @@ with sync_playwright() as pw:
     rows.last.locator('.n').fill('Rudi'); rows.last.locator('.x').fill('5555')
     a.click('#settings button.pri'); toast(a, 'Pengaturan disimpan')
     r = ctx(b); login(r, 'Rudi', '5555'); expect(r.locator('h1')).to_contain_text('Halo, Rudi'); step('tambah akun via Pengaturan → bisa login')
+
+    go(a, '#dashboard')
+    assert a.evaluate("document.documentElement.dataset.theme") == 'light'
+    a.click('#theme')
+    assert a.evaluate("document.documentElement.dataset.theme") == 'dark'
+    bg = a.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+    assert bg == 'rgb(10, 10, 10)', bg
+    a.reload(); a.wait_for_selector('.app:not([hidden])')
+    assert a.evaluate("document.documentElement.dataset.theme") == 'dark'; step('mode gelap (hitam) + tersimpan setelah reload')
+    a.click('#theme'); assert a.evaluate("document.documentElement.dataset.theme") == 'light'
 
     a.click('[data-logout]'); a.wait_for_selector('#login-form'); a.reload(); a.wait_for_selector('#login-form'); step('logout & sesi hilang setelah reload')
     b.close()

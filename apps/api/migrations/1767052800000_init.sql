@@ -32,7 +32,7 @@ CREATE TABLE ticket_seq (
 -- Tanggal disimpan sebagai teks YYYY-MM-DD (tanggal kalender, bebas pergeseran timezone).
 CREATE TABLE tickets (
   code text PRIMARY KEY,
-  seq bigserial NOT NULL,  -- urutan tampil: terbaru di atas (sama seperti prototype)
+  seq bigserial NOT NULL, -- urutan tampil: terbaru di atas (sama seperti prototype)
   project text NOT NULL,
   title text NOT NULL,
   type text NOT NULL,

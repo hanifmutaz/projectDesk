@@ -22,7 +22,7 @@ rl.close();
 if (!name || name.length > LIMITS.adminName) throw new Error('Nama admin tidak valid');
 if (pin.length < LIMITS.pinMin || pin.length > LIMITS.pinMax) throw new Error('PIN minimal 4 karakter');
 const users = (await accounts(pool)).filter((a) => a.role === 'user');
-if (users.some((u) => u.name === name)) throw new Error('Nama sudah dipakai akun user');
+if (users.some((u) => u.name.toLowerCase() === name.toLowerCase())) throw new Error('Nama sudah dipakai akun user');
 const hash = await (await argonHasher()).hash(pin);
 if (existing) {
   await pool.query('UPDATE accounts SET name = $2, pin_hash = $3, updated_at = now() WHERE id = $1', [existing.id, name, hash]);
