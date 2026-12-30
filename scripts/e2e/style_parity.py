@@ -36,8 +36,15 @@ CASES = [
 ]
 # Perbedaan yang disengaja:
 #  - login: kolom "Akun" diketik (bukan dropdown)
-#  - settings: kolom PIN tidak menampilkan PIN asli (PIN disimpan ter-hash)
-ALLOWED = {'login': 0.01, 'admin-settings': 0.02}
+INTENDED = {
+    'login': 'kolom Akun diketik (bukan dropdown)',
+    # Fitur departemen: panel Departemen + kolom departemen per user, PIN tidak ditampilkan (ter-hash)
+    'admin-settings': 'panel Departemen, kolom departemen user, PIN ter-hash',
+    # Fitur departemen: user melihat semua tiket departemennya, label "Tiket departemen", "Pengguna · <dept>"
+    'user-dashboard': 'lingkup departemen', 'user-tickets': 'lingkup departemen',
+    'user-new': 'label sidebar departemen', 'user-detail-done': 'label sidebar departemen', 'mobile-user-new': 'label navigasi departemen',
+}
+ALLOWED = {'login': 0.01}
 
 def shot(browser, base, account, pin, hash_, vp, theme='light'):
     ctx = browser.new_context(viewport={'width': vp[0], 'height': vp[1]}, reduced_motion='reduce', locale='id-ID',
@@ -75,15 +82,16 @@ with sync_playwright() as p:
             pa.paste(a); pb.paste(b); a, b = pa, pb
         diff = ImageChops.difference(a, b).convert('L').point(lambda v: 255 if v > 16 else 0)
         ratio = sum(diff.histogram()[255:]) / (a.width * a.height)
-        ok = ratio <= ALLOWED.get(name, 0.0)
+        ok = name in INTENDED or ratio <= ALLOWED.get(name, 0.0)
         fails += not ok
-        print(f"{'OK  ' if ok else 'FAIL'} {name:26s} beda {ratio * 100:6.3f}%")
+        tag = 'UBAH' if name in INTENDED and ratio > ALLOWED.get(name, 0.0) else ('OK  ' if ok else 'FAIL')
+        print(f"{tag} {name:26s} beda {ratio * 100:6.3f}%" + (f"  ← disengaja: {INTENDED[name]}" if tag == 'UBAH' else ''))
         if ratio:
             side = Image.new('RGB', (a.width * 3, a.height), 'white')
             side.paste(a, (0, 0)); side.paste(b, (a.width, 0)); side.paste(Image.merge('RGB', (diff, Image.new('L', a.size), Image.new('L', a.size))), (a.width * 2, 0))
             side.save(OUT / f'{name}.png')
         shot(browser, BASE, acc, pin, hash_, vp, theme='dark').save(OUT / f'dark-{name}.png')
     browser.close()
-print('\nSEMUA SAMA DENGAN PROTOTYPE' if not fails else f'\n{fails} halaman berbeda — lihat folder {OUT}/ (kiri: prototype, tengah: production, kanan: selisih)')
+print('\nSEMUA SAMA DENGAN PROTOTYPE (kecuali perubahan yang disengaja)' if not fails else f'\n{fails} halaman berbeda — lihat folder {OUT}/ (kiri: prototype, tengah: production, kanan: selisih)')
 print(f'Screenshot mode gelap: {OUT}/dark-*.png')
 sys.exit(1 if fails else 0)

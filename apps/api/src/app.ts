@@ -58,13 +58,14 @@ export function createApp({ pool, env, hasher }: Deps) {
     // Sebelum login: daftar nama akun TIDAK dikirim (nama diketik manual di halaman login).
     if (!me) return { session: null, cfg: { ...settings, adminName: '', users: [] }, tickets: [] };
     const list = await accounts(q);
-    const cfg = { ...settings, adminName: adminOf(list)?.name ?? '', users: list.filter((a) => a.role === 'user').map((a) => ({ name: a.name })) };
-    const rows = await ticketRows(q, me.role === 'admin' ? undefined : me.name);
-    return { session: { role: me.role, name: me.name }, cfg, tickets: await toDtos(q, rows) };
+    const cfg = { ...settings, adminName: adminOf(list)?.name ?? '', users: list.filter((a) => a.role === 'user').map((a) => ({ name: a.name, department: a.department })) };
+    const rows = await ticketRows(q, me.role === 'admin' ? undefined : me.department);
+    return { session: { role: me.role, name: me.name, department: me.department }, cfg, tickets: await toDtos(q, rows) };
   }
   const visibleRow = async (q: Q, me: Me, code: string): Promise<TicketRow> => {
     const t = await ticketRow(q, code);
-    if (!t || (me.role !== 'admin' && t.requester !== me.name)) throw new HttpError(404, 'Tiket tidak ditemukan.');
+    // User hanya boleh mengakses tiket di departemennya sendiri.
+    if (!t || (me.role !== 'admin' && t.department !== me.department)) throw new HttpError(404, 'Tiket tidak ditemukan.');
     return t;
   };
 
@@ -106,11 +107,15 @@ export function createApp({ pool, env, hasher }: Deps) {
     if (!title || !description) throw bad('Judul dan deskripsi wajib diisi.');
     if (title.length > LIMITS.title || description.length > LIMITS.description) throw bad('Judul maks. 120 karakter, deskripsi maks. 4000 karakter.');
     const d = day();
-    let requester = me.name, source = 'Portal', priority = '', due: string | null = null;
+    let requester = me.name, source = 'Portal', priority = '', due: string | null = null, department = me.department;
     if (me.role === 'admin') {
       const list = await accounts(pool);
       requester = str(b.requester);
-      if (!list.some((a) => a.name === requester)) throw bad('Pemohon tidak valid.');
+      const who = list.find((a) => a.name === requester);
+      if (!who) throw bad('Pemohon tidak valid.');
+      // Pemohon user → departemen mengikuti user. Pemohon admin → departemen dipilih.
+      department = who.role === 'user' ? who.department : str(b.department);
+      if (!s.departments.includes(department)) throw bad('Departemen tidak valid.');
       source = str(b.source);
       if (!s.sources.includes(source)) throw bad('Sumber tidak valid.');
       priority = str(b.priority);
@@ -123,7 +128,7 @@ export function createApp({ pool, env, hasher }: Deps) {
     if (typeof image === 'string') throw bad(image);
     const code = await tx(pool, async (c) => {
       const code = await nextCode(c, project.code);
-      await insertTicket(c, { code, project: project.name, title, type, requester, source, status: 'Submitted', priority, due,
+      await insertTicket(c, { code, project: project.name, title, type, requester, source, status: 'Submitted', priority, due, department,
         suggestedDue: priority ? suggestedDue(s, priority, d) : null, created: d, description });
       await addEvent(c, code, me.name, 'Tiket dibuat', true);
       if (image) await c.query('INSERT INTO ticket_images (ticket_code, mime, data_b64) VALUES ($1, $2, $3)', [code, image.mime, image.b64]);
@@ -178,6 +183,7 @@ export function createApp({ pool, env, hasher }: Deps) {
   api.post('/tickets/:id/confirm', wrap(async (req, res) => {
     const me = need(req, 'user');
     const t = await visibleRow(pool, me, req.params.id!);
+    if (t.requester !== me.name) throw bad('Hanya pemohon yang bisa mengonfirmasi tiket ini.', 403);
     const to = req.body?.status;
     if (to !== 'Closed' && to !== 'Reopened') throw bad('Status tidak valid.');
     if (t.status !== 'Done') throw new HttpError(409, 'Tiket tidak lagi menunggu konfirmasi.', { state: await state(pool, me) });
@@ -231,6 +237,8 @@ export function createApp({ pool, env, hasher }: Deps) {
       await putSettings(c, plan.settings);
       // Ganti nama di tiket dua tahap supaya pertukaran nama (A↔B) aman.
       const renames = { ...plan.renames, requester: new Map(plan.renames.requester) };
+      // Ganti nama departemen juga berlaku untuk akun (departemen user baru di-set di bawah).
+      for (const [from, to] of plan.renames.department) await c.query('UPDATE accounts SET department = $2 WHERE department = $1', [from, to]);
       if (admin.name !== plan.adminName) renames.requester.set(admin.name, plan.adminName);
       for (const [field, map] of Object.entries(renames)) {
         let i = 0; const tmp: [string, string][] = [];
@@ -251,10 +259,10 @@ export function createApp({ pool, env, hasher }: Deps) {
         const h = hashes.get(u.old + '\u0000' + u.name) ?? null;
         const existing = users.find((x) => x.name === u.old);
         if (existing) {
-          await c.query('UPDATE accounts SET name = $2, sort = $3, updated_at = now() WHERE id = $1', [existing.id, u.name, sort]);
+          await c.query('UPDATE accounts SET name = $2, sort = $3, department = $4, updated_at = now() WHERE id = $1', [existing.id, u.name, sort, u.department]);
           if (h) { await c.query('UPDATE accounts SET pin_hash = $2 WHERE id = $1', [existing.id, h]); await c.query('DELETE FROM sessions WHERE account_id = $1', [existing.id]); }
         } else {
-          await c.query(`INSERT INTO accounts (name, role, pin_hash, sort) VALUES ($1, 'user', $2, $3)`, [u.name, h, sort]);
+          await c.query(`INSERT INTO accounts (name, role, pin_hash, sort, department) VALUES ($1, 'user', $2, $3, $4)`, [u.name, h, sort, u.department]);
         }
         sort++;
       }
@@ -293,7 +301,7 @@ export function createApp({ pool, env, hasher }: Deps) {
       const resolved = t.resolvedAt || (['Done', 'Closed'].includes(status) ? t.closedAt || null : null);
       tickets.push({
         code: t.id, project: t.project, title: t.title.slice(0, LIMITS.title), type: t.type, requester: t.requester, source: t.source, status,
-        priority: typeof t.priority === 'string' ? t.priority : '', due: t.due || null, suggestedDue: t.suggestedDue || null, created: t.created,
+        priority: typeof t.priority === 'string' ? t.priority : '', department: '', due: t.due || null, suggestedDue: t.suggestedDue || null, created: t.created,
         description: t.description.slice(0, LIMITS.description), resolvedAt: ['Done', 'Closed'].includes(status) ? resolved : null,
         closedAt: status === 'Closed' ? t.closedAt || resolved : null, verifiedBy: status === 'Closed' && typeof t.verifiedBy === 'string' ? t.verifiedBy : null,
         comments: t.comments.map((c: any) => ({ by: c.by, text: c.text.slice(0, LIMITS.comment), system: Boolean(c.system), at: typeof c.at === 'string' && !Number.isNaN(Date.parse(c.at)) ? c.at : undefined, time: typeof c.time === 'string' ? c.time.slice(0, 60) : undefined })),
@@ -301,14 +309,17 @@ export function createApp({ pool, env, hasher }: Deps) {
       });
     }
     const settings = normalizeSettings(data.cfg);
+    // Backup lama (prototype) belum punya departemen → masuk departemen pertama.
+    const dep = (v: unknown) => (typeof v === 'string' && settings.departments.includes(v) ? v : settings.departments[0]!);
+    for (const t of tickets) t.department = dep(data.tickets.find((x: any) => x.id === t.code)?.department);
     const list = await accounts(pool);
-    const newUsers: { name: string; hash: string }[] = [], skipped: string[] = [];
+    const newUsers: { name: string; hash: string; department: string }[] = [], skipped: string[] = [];
     if (Array.isArray(data.cfg.users)) {
       for (const u of data.cfg.users) {
         const name = str(u?.name);
         if (!name || name.length > LIMITS.listName || list.some((a) => a.name.toLowerCase() === name.toLowerCase()) || newUsers.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
         const pin = str(u?.pin);
-        if (pin.length >= LIMITS.pinMin && pin.length <= LIMITS.pinMax) newUsers.push({ name, hash: await hasher.hash(pin) });
+        if (pin.length >= LIMITS.pinMin && pin.length <= LIMITS.pinMax) newUsers.push({ name, hash: await hasher.hash(pin), department: dep(u?.department) });
         else skipped.push(name);
       }
     }
@@ -324,7 +335,9 @@ export function createApp({ pool, env, hasher }: Deps) {
       await bumpSequences(c, tickets.map((t) => t.code));
       await putSettings(c, settings);
       let sort = list.filter((a) => a.role === 'user').length;
-      for (const u of newUsers) await c.query(`INSERT INTO accounts (name, role, pin_hash, sort) VALUES ($1, 'user', $2, $3)`, [u.name, u.hash, sort++]);
+      for (const u of newUsers) await c.query(`INSERT INTO accounts (name, role, pin_hash, sort, department) VALUES ($1, 'user', $2, $3, $4)`, [u.name, u.hash, sort++, u.department]);
+      // Akun lama yang departemennya tidak ada di pengaturan hasil import → departemen pertama.
+      await c.query('UPDATE accounts SET department = $1 WHERE role = $2 AND NOT (department = ANY($3))', [settings.departments[0], 'user', settings.departments]);
       await audit(c, me.name, 'data.import', { tickets: tickets.length, usersCreated: newUsers.map((u) => u.name), usersSkipped: skipped });
     });
     res.json({ ...(await state(pool, me)), notice: skipped.length ? `Backup diimpor. Akun tanpa PIN tidak dibuat: ${skipped.join(', ')}` : undefined });
@@ -343,7 +356,7 @@ export function createApp({ pool, env, hasher }: Deps) {
   api.post('/admin/sample', wrap(async (req, res) => {
     const me = need(req, 'admin');
     if (!env.allowSampleData) throw bad('Data contoh dinonaktifkan di server ini.', 403);
-    const seed = sampleTickets(day());
+    const seed = sampleTickets(day(), (await getSettings(pool)).departments[0]);
     await tx(pool, async (c) => {
       await archive(c, me.name, 'sample');
       await c.query('DELETE FROM ticket_images'); await c.query('DELETE FROM ticket_events'); await c.query('DELETE FROM tickets');
@@ -356,7 +369,10 @@ export function createApp({ pool, env, hasher }: Deps) {
 
   api.post('/admin/settings/default', wrap(async (req, res) => {
     const me = need(req, 'admin');
-    await tx(pool, async (c) => { await putSettings(c, DEFAULT_SETTINGS); await audit(c, me.name, 'settings.default'); });
+    // Departemen yang masih dipakai akun/tiket tetap dipertahankan supaya akses user tidak putus.
+    const inUse = [...(await usage(pool)).department!, ...(await accounts(pool)).filter((a) => a.role === 'user').map((a) => a.department)];
+    const departments = [...new Set([...DEFAULT_SETTINGS.departments, ...inUse.filter(Boolean)])];
+    await tx(pool, async (c) => { await putSettings(c, { ...DEFAULT_SETTINGS, departments }); await audit(c, me.name, 'settings.default'); });
     res.json(await state(pool, me));
   }));
 

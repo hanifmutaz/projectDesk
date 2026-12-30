@@ -1,16 +1,16 @@
 import { DEFAULT_SETTINGS, TICKET_ID, formatTicketId, maxNumber, normalizeSettings, type Settings, type Status } from '@pd/shared';
 import type { Q } from './db.js';
 
-export interface Account { id: number; name: string; role: 'admin' | 'user'; pin_hash: string; sort: number }
+export interface Account { id: number; name: string; role: 'admin' | 'user'; pin_hash: string; sort: number; department: string }
 export interface TicketRow {
-  code: string; project: string; title: string; type: string; requester: string; source: string; status: Status;
+  code: string; project: string; title: string; type: string; requester: string; source: string; status: Status; department: string;
   priority: string; due: string | null; suggested_due: string | null; created: string; description: string;
   resolved_at: string | null; closed_at: string | null; verified_by: string | null; version: number;
 }
 export interface EventRow { id: number; ticket_code: string; actor: string; body: string; system: boolean; time_label: string | null; at: Date | string }
 
 export interface TicketDto {
-  id: string; project: string; title: string; type: string; requester: string; source: string; status: Status;
+  id: string; project: string; title: string; type: string; requester: string; source: string; status: Status; department: string;
   priority: string; due: string; suggestedDue: string; created: string; description: string;
   resolvedAt: string | null; closedAt: string | null; verifiedBy: string | null; version: number; hasImage: boolean;
   comments: { by: string; text: string; system: boolean; at: string; time?: string }[];
@@ -29,17 +29,18 @@ export async function putSettings(q: Q, s: Settings) {
 }
 
 export async function accounts(q: Q): Promise<Account[]> {
-  const r = await q.query<Account>('SELECT id, name, role, pin_hash, sort FROM accounts ORDER BY role, sort, id');
+  const r = await q.query<Account>('SELECT id, name, role, pin_hash, sort, department FROM accounts ORDER BY role, sort, id');
   return r.rows;
 }
 export const adminOf = (list: Account[]) => list.find((a) => a.role === 'admin');
 
-const COLS = 'code, project, title, type, requester, source, status, priority, due, suggested_due, created, description, resolved_at, closed_at, verified_by, version';
+const COLS = 'code, project, title, type, requester, source, status, department, priority, due, suggested_due, created, description, resolved_at, closed_at, verified_by, version';
 
-export async function ticketRows(q: Q, requester?: string): Promise<TicketRow[]> {
-  const r = requester === undefined
+/** Tanpa department = semua tiket (admin). Dengan department = hanya tiket departemen itu (user). */
+export async function ticketRows(q: Q, department?: string): Promise<TicketRow[]> {
+  const r = department === undefined
     ? await q.query<TicketRow>(`SELECT ${COLS} FROM tickets ORDER BY seq DESC`)
-    : await q.query<TicketRow>(`SELECT ${COLS} FROM tickets WHERE requester = $1 ORDER BY seq DESC`, [requester]);
+    : await q.query<TicketRow>(`SELECT ${COLS} FROM tickets WHERE department = $1 ORDER BY seq DESC`, [department]);
   return r.rows;
 }
 export async function ticketRow(q: Q, code: string): Promise<TicketRow | undefined> {
@@ -61,7 +62,7 @@ export async function toDtos(q: Q, rows: TicketRow[]): Promise<TicketDto[]> {
     byCode.set(e.ticket_code, list);
   }
   return rows.map((r) => ({
-    id: r.code, project: r.project, title: r.title, type: r.type, requester: r.requester, source: r.source, status: r.status,
+    id: r.code, project: r.project, title: r.title, type: r.type, requester: r.requester, source: r.source, status: r.status, department: r.department,
     priority: r.priority, due: r.due ?? '', suggestedDue: r.suggested_due ?? '', created: r.created, description: r.description,
     resolvedAt: r.resolved_at, closedAt: r.closed_at, verifiedBy: r.verified_by, version: r.version, hasImage: img.has(r.code),
     comments: byCode.get(r.code) ?? [],
@@ -77,15 +78,15 @@ export async function addEvent(q: Q, code: string, actor: string, body: string, 
 
 export interface NewTicket {
   code: string; project: string; title: string; type: string; requester: string; source: string; status: Status; priority: string;
-  due: string | null; suggestedDue: string | null; created: string; description: string;
+  department: string; due: string | null; suggestedDue: string | null; created: string; description: string;
   resolvedAt?: string | null; closedAt?: string | null; verifiedBy?: string | null;
 }
 export async function insertTicket(q: Q, t: NewTicket) {
   await q.query(
-    `INSERT INTO tickets (code, project, title, type, requester, source, status, priority, due, suggested_due, created, description, resolved_at, closed_at, verified_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    `INSERT INTO tickets (code, project, title, type, requester, source, status, priority, due, suggested_due, created, description, resolved_at, closed_at, verified_by, department)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
     [t.code, t.project, t.title, t.type, t.requester, t.source, t.status, t.priority, t.due, t.suggestedDue, t.created, t.description,
-      t.resolvedAt ?? null, t.closedAt ?? null, t.verifiedBy ?? null],
+      t.resolvedAt ?? null, t.closedAt ?? null, t.verifiedBy ?? null, t.department],
   );
 }
 
@@ -113,7 +114,7 @@ export async function bumpSequences(q: Q, codes: string[]) {
 
 export async function usage(q: Q): Promise<Record<string, Set<string>>> {
   const out: Record<string, Set<string>> = {};
-  for (const f of ['requester', 'project', 'priority', 'type', 'source']) {
+  for (const f of ['department', 'requester', 'project', 'priority', 'type', 'source']) {
     out[f] = new Set((await q.query<{ v: string }>(`SELECT DISTINCT ${f} AS v FROM tickets`)).rows.map((r) => r.v).filter(Boolean));
   }
   return out;

@@ -7,6 +7,18 @@ Versi production dari prototype `ProjectDesk_prototype.html` (baseline: versi *l
 - **Pengaturan**: kolom PIN tidak menampilkan PIN asli (PIN disimpan ter-hash, kosongkan = tidak diubah).
 - **Mode gelap** (hitam netral) — tombol di kanan atas, pilihan tersimpan per browser;
   tanpa pilihan, mengikuti pengaturan perangkat.
+- **Departemen/section** — lihat bagian di bawah. Selama hanya ada 1 departemen, tampilan admin tetap identik.
+
+## Departemen / section
+- Atur di **Pengaturan → Departemen**, lalu pilih departemen tiap user di **Akun user**.
+- **User** melihat *semua* tiket di departemennya (termasuk milik rekan) dan tidak bisa melihat departemen lain
+  (dijaga di server, bukan cuma disembunyikan). Konfirmasi tutup/buka lagi tetap hanya oleh pemohon.
+- Tiket dari user otomatis masuk departemen user itu. Admin yang mencatat tiket untuk user → departemen ikut user;
+  bila admin sendiri pemohonnya → admin memilih departemen.
+- Admin melihat semua departemen + filter departemen di daftar tiket (muncul bila departemen > 1).
+- Ganti nama departemen ikut ke tiket & akun. Departemen yang masih dipakai tiket tidak bisa dihapus.
+- Memindahkan user ke departemen lain **tidak** memindahkan tiket lamanya (tiket tetap milik departemen asal).
+- Data lama otomatis masuk departemen **"Umum"** (migrasi `1767139200000_departments`); ganti namanya sesuai kebutuhan.
 
 ## Arsitektur
 
@@ -23,7 +35,7 @@ scripts/          Buat admin, data dev, uji e2e (paritas tampilan & alur)
 | PIN tertulis di JavaScript, daftar akun terlihat | PIN di-hash argon2id, nama akun tidak dikirim sebelum login, 5x gagal = kunci 15 menit |
 | Sesi di `sessionStorage` | Cookie `HttpOnly` + `SameSite=Strict`, sesi disimpan di DB |
 | Aturan hanya di browser | Semua aturan divalidasi ulang di server (workflow, hak akses, input) |
-| User bisa lihat semua data via DevTools | User hanya menerima tiket miliknya dari server |
+| User bisa lihat semua data via DevTools | User hanya menerima tiket departemennya dari server |
 | Screenshot base64 di localStorage | Disimpan di DB, dicek isi file-nya (PNG/JPG/GIF/WEBP ≤ 1 MB) |
 | Edit bersamaan saling timpa | Versi tiket: konflik terdeteksi, data terbaru dimuat |
 | Hapus/import langsung hilang | Snapshot otomatis ke tabel `archives` + `audit_log` |
@@ -70,12 +82,12 @@ Reset PIN admin yang lupa: jalankan lagi `npm run db:seed:admin`.
 ## Pengujian
 
 ```bash
-npm run verify                 # typecheck + 32 unit/integration test (pg-mem) + build
+npm run verify                 # typecheck + 37 unit/integration test (pg-mem) + build
 TEST_DATABASE_URL=postgres://.../projectdesk_test npm test   # di PostgreSQL asli (skema DIHAPUS!)
 
 # E2E (Python + Playwright + Pillow), server dev harus jalan:
 npm run dev:mem                # in-memory + data contoh (Hanif Mutaz/1234, Andi/1111, Budi/2222, Siti/3333)
-npm run test:e2e               # paritas piksel vs prototype + 15 alur end-to-end (termasuk mode gelap)
+npm run test:e2e               # paritas piksel vs prototype + 20 alur end-to-end (termasuk departemen & mode gelap)
 ```
 
 ## Batasan yang perlu diketahui

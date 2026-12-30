@@ -2,10 +2,10 @@ import { addDays, type Status } from '@pd/shared';
 import type { NewTicket } from './repo.js';
 
 /** Data contoh — identik dengan seed di prototype (tanggal relatif terhadap hari ini). */
-export function sampleTickets(today: string): NewTicket[] {
+export function sampleTickets(today: string, department = 'Umum'): NewTicket[] {
   const day = (n = 0) => addDays(today, n);
   const mk = (code: string, project: string, title: string, type: string, requester: string, source: string, status: Status, priority: string, due: string, created: string, description: string): NewTicket =>
-    ({ code, project, title, type, requester, source, status, priority, due: due || null, suggestedDue: null, created, description });
+    ({ code, project, title, type, requester, source, status, priority, due: due || null, suggestedDue: null, created, description, department });
   const seed = [
     mk('PD-024', 'Production Dashboard', 'Grafik shift 2 tidak tampil', 'Bug', 'Andi', 'WhatsApp', 'Submitted', '', '', day(), 'Grafik production tidak menampilkan data ketika filter shift 2 dipilih.'),
     mk('KB-008', 'Kanriban', 'Periksa ketidaksesuaian PO dan CL', 'Bug', 'Budi', 'Portal', 'Under Review', 'High', '', day(-1), 'Nomor PO, CL, dan quantity terlihat tidak sesuai setelah impor.'),

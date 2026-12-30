@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import request from 'supertest';
 import { addDays, today } from '@pd/shared';
 import { createApp } from '../src/app.js';
 import { bootCheck } from '../src/boot.js';
-import { memPool } from '../src/devtools/memdb.js';
+import { memPool, migrationSql } from '../src/devtools/memdb.js';
 import { readEnv } from '../src/env.js';
 import { bumpSequences, insertTicket } from '../src/repo.js';
 import { sampleTickets } from '../src/sample.js';
@@ -22,16 +21,15 @@ const TEST_DB = process.env.TEST_DATABASE_URL;
 const realPool = TEST_DB ? new pg.Pool({ connectionString: TEST_DB }) : null;
 async function freshPool() {
   if (!realPool) return memPool();
-  const sql = readFileSync(new URL('../migrations/1767052800000_init.sql', import.meta.url), 'utf8').split('-- Down Migration')[0]!;
   await realPool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
-  await realPool.query(sql);
+  for (const sql of migrationSql()) await realPool.query(sql);
   return realPool;
 }
 
 beforeEach(async () => {
   const pool = await freshPool();
   for (const [n, r, p] of [['Hanif Mutaz', 'admin', '1234'], ['Andi', 'user', '1111'], ['Budi', 'user', '2222'], ['Siti', 'user', '3333']])
-    await pool.query('INSERT INTO accounts (name, role, pin_hash) VALUES ($1, $2, $3)', [n, r, 'h:' + p]);
+    await pool.query('INSERT INTO accounts (name, role, pin_hash, department) VALUES ($1, $2, $3, $4)', [n, r, 'h:' + p, r === 'user' ? 'Umum' : '']);
   await bootCheck(pool);
   const seed = sampleTickets(today(TZ));
   for (const t of [...seed].reverse()) await insertTicket(pool, t);
@@ -59,9 +57,9 @@ describe('auth', () => {
   });
   it('login by typed name, case-insensitive', async () => {
     const r = await request(app).post('/api/auth/login').set(H).send({ name: '  hanif mutaz ', pin: '1234' });
-    expect(r.body.session).toEqual({ role: 'admin', name: 'Hanif Mutaz' });
+    expect(r.body.session).toEqual({ role: 'admin', name: 'Hanif Mutaz', department: '' });
     const u = await request(app).post('/api/auth/login').set(H).send({ name: 'ANDI', pin: '1111' });
-    expect(u.body.session).toEqual({ role: 'user', name: 'Andi' });
+    expect(u.body.session).toEqual({ role: 'user', name: 'Andi', department: 'Umum' });
   });
   it('same message for unknown name and wrong PIN', async () => {
     const a = await request(app).post('/api/auth/login').set(H).send({ name: 'Tidakada', pin: '1111' });
@@ -91,20 +89,19 @@ describe('auth', () => {
 });
 
 describe('tickets', () => {
-  it('users only see their own tickets', async () => {
+  it('users see all tickets of their department (and only that department)', async () => {
     const u = await as('Andi', '1111');
     const r = await u.get('/api/state');
-    expect(r.body.tickets.length).toBeGreaterThan(0);
-    expect(r.body.tickets.every((t: any) => t.requester === 'Andi')).toBe(true);
-    expect((await u.get('/api/tickets/KB-008/image')).status).toBe(404);
-    expect((await u.post('/api/tickets/KB-008/comments').set(H).send({ text: 'x' })).status).toBe(404);
+    expect(r.body.tickets.length).toBe(9);
+    expect(r.body.tickets.every((t: any) => t.department === 'Umum')).toBe(true);
+    expect((await u.post('/api/tickets/KB-008/comments').set(H).send({ text: 'x' })).status).toBe(200);
   });
   it('user portal ignores priority/due/requester/source', async () => {
     const u = await as('Andi', '1111');
     const r = await u.post('/api/tickets').set(H).send({ project: 'Production Dashboard', type: 'Bug', title: 'A', description: 'B', priority: 'Critical', due: '2030-01-01', requester: 'Siti', source: 'WhatsApp' });
     expect(r.status).toBe(201);
     expect(r.body.created).toBe('PD-025');
-    expect(ticket(r.body, 'PD-025')).toMatchObject({ requester: 'Andi', source: 'Portal', priority: '', due: '', status: 'Submitted' });
+    expect(ticket(r.body, 'PD-025')).toMatchObject({ requester: 'Andi', source: 'Portal', priority: '', due: '', status: 'Submitted', department: 'Umum' });
     expect(ticket(r.body, 'PD-025').comments[0]).toMatchObject({ text: 'Tiket dibuat', system: true, by: 'Andi' });
   });
   it('admin create: SLA is only a suggestion, due must not be in the past', async () => {
@@ -143,6 +140,9 @@ describe('tickets', () => {
     await a.patch('/api/tickets/PD-019').set(H).send({ version: 1, status: 'Done' });
     const u = await as('Andi', '1111');
     expect((await u.post('/api/tickets/PD-024/confirm').set(H).send({ status: 'Closed' })).status).toBe(409);
+    await a.patch('/api/tickets/PD-021').set(H).send({ version: 1, status: 'Done' });
+    const other = await u.post('/api/tickets/PD-021/confirm').set(H).send({ status: 'Closed' });
+    expect(other.status).toBe(403); // PD-021 milik Siti: rekan satu departemen bisa lihat, tapi tidak bisa menutup
     const r = await u.post('/api/tickets/PD-019/confirm').set(H).send({ status: 'Closed' });
     const t = ticket(r.body, 'PD-019');
     expect(t).toMatchObject({ status: 'Closed', verifiedBy: 'Andi', closedAt: today(TZ), resolvedAt: today(TZ) });
@@ -163,10 +163,64 @@ describe('tickets', () => {
   });
 });
 
+describe('departments', () => {
+  const H2 = H;
+  async function setup() {
+    const a = await admin();
+    const s = (await a.get('/api/state')).body;
+    const lists: any = {
+      departments: [{ old: 'Umum', name: 'Production' }, { old: '', name: 'Maintenance' }],
+      users: s.cfg.users.map((u: any) => ({ old: u.name, name: u.name, x: '', d: u.name === 'Budi' ? 'Maintenance' : 'Umum' })),
+      projects: s.cfg.projects.map((p: any) => ({ old: p.name, name: p.name, x: p.code })),
+      priorities: s.cfg.priorities.map((p: any) => ({ old: p.name, name: p.name, x: String(p.days) })),
+      types: s.cfg.types.map((x: string) => ({ old: x, name: x })),
+      sources: s.cfg.sources.map((x: string) => ({ old: x, name: x })),
+    };
+    const r = await a.put('/api/settings').set(H2).send({ appName: s.cfg.appName, adminName: s.cfg.adminName, adminPin: '', accent: s.cfg.accent, defaultQuick: 'aktif', trendDays: 14, charts: s.cfg.charts, labels: s.cfg.labels, lists });
+    expect(r.status).toBe(200);
+    return { a, r };
+  }
+  it('rename propagates to tickets and accounts; new department isolates users', async () => {
+    const { a, r } = await setup();
+    expect(r.body.cfg.departments).toEqual(['Production', 'Maintenance']);
+    expect(r.body.tickets.every((t: any) => t.department === 'Production')).toBe(true);
+    expect(r.body.cfg.users.find((u: any) => u.name === 'Andi').department).toBe('Production');
+    // Admin catat tiket untuk Budi → otomatis departemen Budi (abaikan pilihan form)
+    const t = await a.post('/api/tickets').set(H).send({ project: 'Kanriban', type: 'Bug', title: 'Mesin', description: 'x', requester: 'Budi', source: 'Rapat', department: 'Production' });
+    expect(ticket(t.body, t.body.created).department).toBe('Maintenance');
+    const budi = await as('Budi', '2222');
+    const bs = (await budi.get('/api/state')).body;
+    expect(bs.session.department).toBe('Maintenance');
+    expect(bs.tickets.map((x: any) => x.id)).toEqual([t.body.created]);
+    expect((await budi.get('/api/tickets/PD-024/image')).status).toBe(404);
+    expect((await budi.post('/api/tickets/PD-024/comments').set(H).send({ text: 'x' })).status).toBe(404);
+    const andi = await as('Andi', '1111');
+    expect((await andi.get('/api/state')).body.tickets.some((x: any) => x.id === t.body.created)).toBe(false);
+    // Tiket buatan user Maintenance masuk Maintenance
+    const own = await budi.post('/api/tickets').set(H).send({ project: 'General', type: 'Bug', title: 'B', description: 'B' });
+    expect(ticket(own.body, own.body.created).department).toBe('Maintenance');
+  });
+  it('admin as requester must pick a valid department', async () => {
+    const { a } = await setup();
+    const base = { project: 'General', type: 'Task', title: 'x', description: 'y', requester: 'Hanif Mutaz', source: 'Internal' };
+    expect((await a.post('/api/tickets').set(H).send({ ...base, department: 'Tidak ada' })).status).toBe(422);
+    const ok = await a.post('/api/tickets').set(H).send({ ...base, department: 'Maintenance' });
+    expect(ticket(ok.body, ok.body.created).department).toBe('Maintenance');
+  });
+  it('prototype backups without department go to the first department', async () => {
+    const { a } = await setup();
+    const exp = (await a.get('/api/admin/export')).body;
+    const tickets = exp.tickets.map(({ department: _d, ...t }: any) => t);
+    const r = await a.post('/api/admin/import').set(H).send({ cfg: exp.cfg, tickets });
+    expect(r.body.tickets.every((t: any) => t.department === 'Production')).toBe(true);
+  });
+});
+
 describe('settings & data', () => {
   const body = (s: any, patch: (l: any) => void = () => {}) => {
     const lists: any = {
-      users: s.cfg.users.map((u: any) => ({ old: u.name, name: u.name, x: '' })),
+      departments: s.cfg.departments.map((x: string) => ({ old: x, name: x })),
+      users: s.cfg.users.map((u: any) => ({ old: u.name, name: u.name, x: '', d: u.department })),
       projects: s.cfg.projects.map((p: any) => ({ old: p.name, name: p.name, x: p.code })),
       priorities: s.cfg.priorities.map((p: any) => ({ old: p.name, name: p.name, x: String(p.days) })),
       types: s.cfg.types.map((x: string) => ({ old: x, name: x })),
@@ -180,7 +234,7 @@ describe('settings & data', () => {
     const s = (await a.get('/api/state')).body;
     const removed = await a.put('/api/settings').set(H).send(body(s, (l) => { l.projects = l.projects.filter((p: any) => p.name !== 'Kanriban'); }));
     expect(removed.body.error).toBe('"Kanriban" masih dipakai tiket, tidak bisa dihapus.');
-    const r = await a.put('/api/settings').set(H).send(body(s, (l) => { l.projects[1].name = 'Kanriban v2'; l.users[0].name = 'Andi P'; l.users.push({ old: '', name: 'Rudi', x: '5555' }); }));
+    const r = await a.put('/api/settings').set(H).send(body(s, (l) => { l.projects[1].name = 'Kanriban v2'; l.users[0].name = 'Andi P'; l.users.push({ old: '', name: 'Rudi', x: '5555', d: 'Umum' }); }));
     expect(r.status).toBe(200);
     expect(ticket(r.body, 'KB-008').project).toBe('Kanriban v2');
     expect(ticket(r.body, 'PD-024').requester).toBe('Andi P');

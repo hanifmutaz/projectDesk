@@ -93,7 +93,8 @@ svg text{stroke:none;fill:#1d2739;font-weight:750;text-anchor:middle}
 .rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:auto 0}.rings button{border:0;background:none;padding:6px 2px;border-radius:9px;font-size:12px;display:grid;justify-items:center;gap:3px}.rings button:hover{background:#f5f7fa}.rings svg{width:84px;height:84px;stroke-width:4}
 .tip{position:fixed;pointer-events:none;background:#22304a;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;z-index:10;white-space:pre-line}.tip:empty{display:none}
 details{font-size:12px;margin-top:10px;color:var(--muted)}details table{margin-top:6px}details tbody tr{cursor:default}
-.srow{display:grid;grid-template-columns:1fr 110px 36px;gap:8px;margin-bottom:8px}.srow.one{grid-template-columns:1fr 36px}
+.srow{display:grid;grid-template-columns:1fr 110px 36px;gap:8px;margin-bottom:8px}.srow.one{grid-template-columns:1fr 36px}.srow.u{grid-template-columns:1fr 130px 90px 36px}
+@media(min-width:1051px){.filters.dep{grid-template-columns:2fr repeat(4,minmax(0,1fr))}}
 @media(max-width:900px){.charts{grid-template-columns:1fr}}
 .mobile{display:none}
 svg.hrs{width:44px;height:24px;fill:#003f97;stroke:none}.toplogo{display:none}

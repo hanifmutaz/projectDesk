@@ -34,7 +34,8 @@ describe('dates & ids', () => {
 
 describe('planSettings', () => {
   const lists = () => ({
-    users: [{ old: 'Andi', name: 'Andi', x: '' }],
+    departments: [{ old: 'Umum', name: 'Umum' }],
+    users: [{ old: 'Andi', name: 'Andi', x: '', d: 'Umum' }],
     projects: DEFAULT_SETTINGS.projects.map((p) => ({ old: p.name, name: p.name, x: p.code })),
     priorities: DEFAULT_SETTINGS.priorities.map((p) => ({ old: p.name, name: p.name, x: String(p.days) })),
     types: DEFAULT_SETTINGS.types.map((x) => ({ old: x, name: x })),
@@ -53,7 +54,19 @@ describe('planSettings', () => {
     expect(typeof plan === 'object' && plan.renames.project.get('Kanriban')).toBe('Kanriban v2');
   });
   it('requires PIN for new users', () => {
-    const l = lists(); l.users.push({ old: '', name: 'Budi', x: '' });
+    const l = lists(); l.users.push({ old: '', name: 'Budi', x: '', d: 'Umum' });
     expect(planSettings(input(l), cur())).toBe('PIN minimal 4 karakter.');
+  });
+  it('user department must exist; renamed department follows', () => {
+    const l = lists(); l.users[0]!.d = 'Tidak ada';
+    expect(planSettings(input(l), cur())).toBe('Pilih departemen untuk setiap user.');
+    const m = lists(); m.departments[0]!.name = 'Production'; m.departments.push({ old: '', name: 'Maintenance' });
+    const plan = planSettings(input(m), cur());
+    expect(typeof plan === 'object' && plan.users[0]!.department).toBe('Production');
+    expect(typeof plan === 'object' && plan.settings.departments).toEqual(['Production', 'Maintenance']);
+  });
+  it('refuses removing a department still used by tickets', () => {
+    const l = lists(); l.departments = [{ old: '', name: 'Baru' }]; l.users[0]!.d = 'Baru';
+    expect(planSettings(input(l), { ...cur(), used: { ...cur().used, department: new Set(['Umum']) } })).toBe('"Umum" masih dipakai tiket, tidak bisa dihapus.');
   });
 });

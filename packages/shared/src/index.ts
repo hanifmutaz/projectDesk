@@ -32,6 +32,8 @@ export interface Settings {
   priorities: Priority[];
   types: string[];
   sources: string[];
+  /** Section/departemen. User hanya melihat tiket departemennya sendiri. */
+  departments: string[];
   labels: Record<Status, string>;
 }
 
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   priorities: [{ name: 'Critical', days: 1 }, { name: 'High', days: 3 }, { name: 'Medium', days: 7 }, { name: 'Low', days: 14 }],
   types: ['Bug', 'Feature Request', 'Improvement', 'Task', 'Support'],
   sources: ['WhatsApp', 'Rapat', 'Obrolan langsung', 'Portal', 'Internal'],
+  departments: ['Umum'],
   labels: { ...DEFAULT_LABELS },
 };
 
@@ -112,11 +115,13 @@ export function maxNumber(prefix: string, ids: string[]): number {
 }
 
 /* ---------- Validasi pengaturan (mirror saveSettings() prototype) ---------- */
-export type ListKind = 'users' | 'projects' | 'priorities' | 'types' | 'sources';
-export const LIST_FIELD: Record<ListKind, 'requester' | 'project' | 'priority' | 'type' | 'source'> = {
-  users: 'requester', projects: 'project', priorities: 'priority', types: 'type', sources: 'source',
+export type ListKind = 'departments' | 'users' | 'projects' | 'priorities' | 'types' | 'sources';
+export type ListField = 'department' | 'requester' | 'project' | 'priority' | 'type' | 'source';
+export const LIST_FIELD: Record<ListKind, ListField> = {
+  departments: 'department', users: 'requester', projects: 'project', priorities: 'priority', types: 'type', sources: 'source',
 };
-export interface Row { old: string; name: string; x?: string }
+/** x = kode/SLA/PIN, d = departemen (khusus baris user). */
+export interface Row { old: string; name: string; x?: string; d?: string }
 export interface SettingsInput {
   appName: string; adminName: string; adminPin: string; accent: string; defaultQuick: string; trendDays: number;
   charts: Record<string, boolean>; labels: Record<string, string>; lists: Record<ListKind, Row[]>;
@@ -125,8 +130,8 @@ export interface SettingsPlan {
   settings: Settings;
   adminName: string;
   adminPin: string | null;
-  users: { old: string; name: string; pin: string | null }[];
-  renames: Record<'requester' | 'project' | 'priority' | 'type' | 'source', Map<string, string>>;
+  users: { old: string; name: string; pin: string | null; department: string }[];
+  renames: Record<ListField, Map<string, string>>;
 }
 export interface CurrentState { settings: Settings; adminName: string; userNames: string[]; used: Record<string, Set<string>> }
 
@@ -142,17 +147,18 @@ export function planSettings(input: SettingsInput, cur: CurrentState): SettingsP
   if (!(QUICK_KEYS as readonly string[]).includes(str(input.defaultQuick))) return 'Filter awal tidak valid.';
   if (!(TREND_DAYS as readonly number[]).includes(Number(input.trendDays))) return 'Rentang grafik tidak valid.';
 
-  const renames = { requester: new Map(), project: new Map(), priority: new Map(), type: new Map(), source: new Map() } as SettingsPlan['renames'];
+  const renames = { department: new Map(), requester: new Map(), project: new Map(), priority: new Map(), type: new Map(), source: new Map() } as SettingsPlan['renames'];
   const settings: Settings = JSON.parse(JSON.stringify(cur.settings));
   let users: SettingsPlan['users'] = [];
   const currentNames: Record<ListKind, string[]> = {
-    users: cur.userNames, projects: cur.settings.projects.map((p) => p.name), priorities: cur.settings.priorities.map((p) => p.name),
+    departments: cur.settings.departments, users: cur.userNames, projects: cur.settings.projects.map((p) => p.name), priorities: cur.settings.priorities.map((p) => p.name),
     types: cur.settings.types, sources: cur.settings.sources,
   };
-  for (const kind of ['users', 'projects', 'priorities', 'types', 'sources'] as ListKind[]) {
+  // Departemen diproses lebih dulu supaya pilihan departemen di baris user bisa divalidasi.
+  for (const kind of ['departments', 'users', 'projects', 'priorities', 'types', 'sources'] as ListKind[]) {
     const raw = input.lists[kind];
     if (!Array.isArray(raw)) return 'Data pengaturan tidak valid.';
-    const rows = raw.map((r) => ({ old: str(r?.old), name: str(r?.name), x: str(r?.x) }));
+    const rows = raw.map((r) => ({ old: str(r?.old), name: str(r?.name), x: str(r?.x), d: str(r?.d) }));
     const names = rows.map((r) => r.name.toLowerCase());
     if (!rows.length || names.includes('') || new Set(names).size !== names.length) return 'Daftar tidak boleh kosong atau bernama kembar.';
     if (rows.some((r) => r.name.length > LIMITS.listName)) return 'Nama maksimal 40 karakter.';
@@ -168,7 +174,10 @@ export function planSettings(input: SettingsInput, cur: CurrentState): SettingsP
       if (rows.some((r) => (!r.old && r.x.length < LIMITS.pinMin) || (r.x && (r.x.length < LIMITS.pinMin || r.x.length > LIMITS.pinMax))))
         return 'PIN minimal 4 karakter.';
       if (names.includes(adminName.toLowerCase())) return 'Nama user tidak boleh sama dengan admin.';
-      users = rows.map((r) => ({ old: r.old, name: r.name, pin: r.x || null }));
+      // Pilihan departemen bisa masih nama lama bila departemen diganti nama di penyimpanan yang sama.
+      const dep = (d: string) => renames.department.get(d) ?? d;
+      if (rows.some((r) => !settings.departments.includes(dep(r.d)))) return 'Pilih departemen untuk setiap user.';
+      users = rows.map((r) => ({ old: r.old, name: r.name, pin: r.x || null, department: dep(r.d) }));
     } else if (kind === 'projects') {
       const codes = rows.map((r) => r.x.toUpperCase());
       if (codes.some((c) => !/^[A-Z0-9]{1,5}$/.test(c)) || new Set(codes).size !== codes.length) return 'Kode proyek harus unik, 1–5 huruf/angka.';
@@ -204,6 +213,7 @@ export function normalizeSettings(raw: unknown): Settings {
     priorities: arr(s.priorities, (p) => typeof p?.name === 'string' && Number.isInteger(p?.days) && p.days >= 0, d.priorities),
     types: arr(s.types, (x) => typeof x === 'string' && x.trim() !== '', d.types),
     sources: arr(s.sources, (x) => typeof x === 'string' && x.trim() !== '', d.sources),
+    departments: arr(s.departments, (x) => typeof x === 'string' && x.trim() !== '', d.departments),
     labels: Object.fromEntries(STATUSES.map((k) => [k, typeof s.labels?.[k] === 'string' && s.labels[k].trim() ? s.labels[k] : DEFAULT_LABELS[k]])) as Settings['labels'],
   };
 }

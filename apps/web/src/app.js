@@ -20,6 +20,7 @@ const DEFAULTS = {
   priorities:[{name:'Critical',days:1},{name:'High',days:3},{name:'Medium',days:7},{name:'Low',days:14}],
   types:['Bug','Feature Request','Improvement','Task','Support'],
   sources:['WhatsApp','Rapat','Obrolan langsung','Portal','Internal'],
+  departments:['Umum'],
   labels:{...LABEL}
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -48,12 +49,12 @@ const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); retur
 
 // Data tiket, pengaturan, dan sesi berasal dari server (lihat applyState()).
 let tickets = [];
-const NOFILTER = () => ({q:'', lane:'', project:'', status:'', priority:'', quick:cfg.defaultQuick});
+const NOFILTER = () => ({q:'', lane:'', project:'', status:'', priority:'', department:'', quick:cfg.defaultQuick});
 applyConfig();
-let role = 'user', userName = '', filters = NOFILTER();
+let role = 'user', userName = '', userDept = '', filters = NOFILTER();
 let logged = false;
 function setSession(account) {
-  logged = Boolean(account); role = account?.role || 'user'; userName = account?.name || ''; filters = NOFILTER();
+  logged = Boolean(account); role = account?.role || 'user'; userName = account?.name || ''; userDept = account?.department || ''; filters = NOFILTER();
 }
 function loginView() {
   return `<form id="login-form"><svg class="hrs" viewBox="0 0 147 80" role="img" aria-label="Hirose"><path transform="translate(41,0)" d="M0 0 C5.2658008 -0.06915205 10.53000412 -0.12879947 15.79589844 -0.16479492 C17.58436443 -0.17981184 19.37279403 -0.20023158 21.16113281 -0.22631836 C23.74293031 -0.26301615 26.32423779 -0.27979745 28.90625 -0.29296875 C29.69616333 -0.30845261 30.48607666 -0.32393646 31.29992676 -0.33988953 C38.03827757 -0.34189807 43.45081302 1.0049841 48.875 5.25 C54.3230026 12.30035631 53.60347856 21.52427879 53 30 C51.99377637 34.7065299 50.14728694 38.72369854 48 43 C57.97288613 56.14299484 57.97288613 56.14299484 72.5390625 62.41796875 C78.40124565 62.78154515 84.15491797 62.52417825 90 62 C90 56.39 90 50.78 90 45 C84.71970903 45.1569867 84.71970903 45.1569867 79.44116211 45.36035156 C74.06612567 45.4401629 70.13298635 44.56693382 66 41 C61.34463276 35.14300388 61.38841199 29.73256618 61.5 22.4375 C61.47679688 20.91479492 61.47679688 20.91479492 61.453125 19.36132812 C61.4840652 13.44014768 61.80985028 9.53234529 66 5 C70.64486517 1.25246756 74.20270707 0.4407726 80.0234375 0.609375 C80.76961334 0.61503479 81.51578918 0.62069458 82.28457642 0.62652588 C84.64872637 0.64877102 87.01131459 0.69894016 89.375 0.75 C90.98565507 0.77008056 92.59633409 0.7883286 94.20703125 0.8046875 C98.13909448 0.84518249 102.0678165 0.92348183 106 1 C106 6.28 106 11.56 106 17 C96.76 17 87.52 17 78 17 C78 20.96 78 24.92 78 29 C79.22976562 28.95359375 80.45953125 28.9071875 81.7265625 28.859375 C83.3593506 28.82183964 84.99216511 28.78544138 86.625 28.75 C87.43324219 28.71648438 88.24148437 28.68296875 89.07421875 28.6484375 C94.54978315 28.55940393 97.78468677 29.16789706 102 33 C107.09196326 39.29505607 106.56778078 45.72464036 106.4375 53.5625 C106.44458984 54.76841797 106.45167969 55.97433594 106.45898438 57.21679688 C106.41474988 63.3790018 106.20868853 67.58854607 103 73 C94.08736549 81.04310919 79.73311767 79.47547637 68.265625 79.13671875 C60.9834982 78.75826712 56.17795592 77.40566504 50.71313477 72.25927734 C48.16782013 69.34184427 45.84868437 66.33718371 43.64013672 63.15820312 C40.2948883 58.75629839 35.9207191 55.39311416 31.46875 52.1640625 C28.4818083 49.82903268 26.31691404 47.85916904 25.65625 43.98339844 C25.31118877 38.96491413 25.59035729 34.00674425 26 29 C29.3 29 32.6 29 36 29 C36 25.04 36 21.08 36 17 C29.73 17 23.46 17 17 17 C17 31.85 17 46.7 17 62 C19.31 62 21.62 62 24 62 C24 67.28 24 72.56 24 78 C16.08 78 8.16 78 0 78 C0 67.11 0 56.22 0 45 C-5.61 45 -11.22 45 -17 45 C-17 55.89 -17 66.78 -17 78 C-24.92 78 -32.84 78 -41 78 C-41 72.72 -41 67.44 -41 62 C-38.36 62 -35.72 62 -33 62 C-33 47.15 -33 32.3 -33 17 C-35.64 17 -38.28 17 -41 17 C-41 11.72 -41 6.44 -41 1 C-33.08 1 -25.16 1 -17 1 C-17 10.24 -17 19.48 -17 29 C-11.39 29 -5.78 29 0 29 C0 19.43 0 9.86 0 0 Z "/></svg><h1>${esc(cfg.appName)}</h1>
@@ -73,7 +74,11 @@ async function login() {
 }
 
 const isAdmin = () => role === 'admin';
-const visible = () => isAdmin() ? tickets : tickets.filter(t => t.requester === userName);
+// Server sudah menyaring: admin menerima semua tiket, user hanya tiket departemennya.
+const visible = () => tickets;
+// Info departemen baru ditampilkan bila ada lebih dari satu departemen.
+const multiDept = () => cfg.departments.length > 1;
+const deptOf = name => cfg.users.find(u => u.name === name)?.department;
 const done = t => ['Done','Closed'].includes(t.status);
 const inactive = t => done(t) || t.status === 'Rejected';
 const late = t => Boolean(t.due) && t.due < day() && !inactive(t);
@@ -114,7 +119,7 @@ function applyState(s) {
   tickets = (s.tickets || []).map(t => ({...t, comments:(t.comments || []).map(c => ({...c, time: c.time || stamp(c.at)}))}));
   const a = s.session;
   if (!a) { if (logged) setSession(null); }
-  else if (!logged || a.role !== role || a.name !== userName) setSession(a);
+  else if (!logged || a.role !== role || a.name !== userName || (a.department || '') !== userDept) setSession(a);
 }
 let inflight = false;
 // Kirim perubahan → server memvalidasi → tampilkan data terbaru dari server.
@@ -146,7 +151,7 @@ function table(list) {
   if (!list.length) return '<div class="empty">Tidak ada tiket yang sesuai.</div>';
   return `<table><thead><tr><th>Permintaan</th><th>Status</th><th>Prioritas</th><th>Proyek</th><th>Target</th></tr></thead><tbody>${list.map(t => `
     <tr data-open="${esc(t.id)}" tabindex="0">
-      <td><strong>${esc(t.title)}</strong><br><small>${esc(t.id)} · ${esc(t.requester)}</small></td>
+      <td><strong>${esc(t.title)}</strong><br><small>${esc(t.id)} · ${esc(t.requester)}${multiDept() ? ' · ' + esc(t.department) : ''}</small></td>
       <td>${pill(t.status)}</td><td>${prio(t.priority)}</td><td>${esc(t.project)}</td>
       <td class="${late(t) ? 'late' : ''}">${fmt(t.due)}</td>
     </tr>`).join('')}</tbody></table>`;
@@ -163,7 +168,7 @@ function dashboard() {
      ${metric('Dikerjakan','kerja')}${isAdmin() ? metric('Lewat target','telat') : metric('Selesai','selesai')}</div>${isAdmin() ? charts() : ''}
      <div class="split"><section class="panel"><div class="phead"><h2>Terbaru</h2><button class="btn sm" data-quick="semua">Lihat semua</button></div>${table(recent)}</section>
      <section class="panel"><h2>${isAdmin() ? 'Perlu perhatian' : 'Menunggu konfirmasi kamu'}</h2>${
-       (isAdmin() ? focus : v.filter(t => t.status === 'Done')).slice(0, 6).map(t => `<button class="item" data-open="${esc(t.id)}">
+       (isAdmin() ? focus : v.filter(t => t.status === 'Done' && t.requester === userName)).slice(0, 6).map(t => `<button class="item" data-open="${esc(t.id)}">
         <strong>${esc(t.title)}</strong><small class="${late(t) ? 'late' : ''}">${esc(t.id)} · ${late(t) ? 'Lewat target ' + fmt(t.due) : LABEL[t.status]}${t.priority ? ' · ' + esc(t.priority) : ''}</small></button>`).join('')
        || '<div class="empty">Tidak ada.</div>'}</section></div>`;
 }
@@ -216,11 +221,11 @@ function charts() {
 }
 
 function settings() {
-  const row = (kind, old, name, extra) => `<div class="srow ${extra === undefined ? 'one' : ''}" data-kind="${kind}" data-old="${esc(old)}"><input class="n" value="${esc(name)}" aria-label="Nama" placeholder="Nama" required maxlength="40">${extra ?? ''}<button type="button" class="btn sm" data-del aria-label="Hapus">✕</button></div>`;
+  const row = (kind, old, name, extra) => `<div class="srow ${extra === undefined ? 'one' : ''} ${kind === 'users' ? 'u' : ''}" data-kind="${kind}" data-old="${esc(old)}"><input class="n" value="${esc(name)}" aria-label="Nama" placeholder="Nama" required maxlength="40">${extra ?? ''}<button type="button" class="btn sm" data-del aria-label="Hapus">✕</button></div>`;
   const projectRow = (p, old = p.name) => row('projects', old, p.name, `<input class="x" value="${esc(p.code)}" placeholder="Kode" aria-label="Kode" required maxlength="5">`);
   const prioRow = (p, old = p.name) => row('priorities', old, p.name, `<input class="x" type="number" min="0" max="365" value="${p.days}" aria-label="SLA hari" title="SLA (hari), 0 = tanpa target">`);
-  const userRow = (u, old = u.name) => row('users', old, u.name, `<input class="x" type="password" value="" placeholder="${old ? '••••' : 'PIN'}" aria-label="PIN" ${old ? '' : 'required '}minlength="4" maxlength="64" autocomplete="new-password">`);
-  settings.blank = {users:() => userRow({name:'',pin:''}), projects:() => projectRow({name:'',code:''}), priorities:() => prioRow({name:'',days:7}), types:() => row('types','',''), sources:() => row('sources','','')};
+  const userRow = (u, old = u.name) => row('users', old, u.name, `<select class="d" aria-label="Departemen">${opts(cfg.departments, u.department || cfg.departments[0])}</select><input class="x" type="password" value="" placeholder="${old ? '••••' : 'PIN'}" aria-label="PIN" ${old ? '' : 'required '}minlength="4" maxlength="64" autocomplete="new-password">`);
+  settings.blank = {departments:() => row('departments','',''), users:() => userRow({name:'',pin:''}), projects:() => projectRow({name:'',code:''}), priorities:() => prioRow({name:'',days:7}), types:() => row('types','',''), sources:() => row('sources','','')};
   const list = (kind, title, hint, html) => `<section class="panel"><h2>${title}</h2>${hint ? `<p class="fg"><small>${hint}</small></p>` : ''}<div id="list-${kind}">${html}</div><button type="button" class="btn sm" data-add="${kind}">+ Tambah</button></section>`;
   const input = (id, label, value, extra = '') => `<div class="fg"><label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${extra}></div>`;
   return `<div class="head"><h1>Pengaturan</h1></div>
@@ -232,7 +237,8 @@ function settings() {
     <div class="fg"><label for="s-days">Rentang grafik tren</label><select id="s-days">${opts(['7','14','30'], String(cfg.trendDays), {7:'7 hari',14:'14 hari',30:'30 hari'})}</select></div></div>
     <label>Grafik di Ringkasan</label><div class="row" style="justify-content:flex-start;gap:16px">${Object.entries({trend:'Tren',status:'Status',priority:'Prioritas',ontime:'Tepat waktu',project:'Proyek'}).map(([k, n]) => `<label><input type="checkbox" style="width:auto" data-chartopt="${k}" ${cfg.charts[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div></section>
   <div class="pgrid">
-    ${list('users','Akun user','', cfg.users.map(u => userRow(u)).join(''))}
+    ${list('departments','Departemen','User hanya melihat tiket departemennya', cfg.departments.map(x => row('departments', x, x)).join(''))}
+    ${list('users','Akun user','Nama · departemen · PIN', cfg.users.map(u => userRow(u)).join(''))}
     ${list('projects','Proyek','', cfg.projects.map(p => projectRow(p)).join(''))}
     ${list('priorities','Prioritas & SLA','Angka = target (hari)', cfg.priorities.map(p => prioRow(p)).join(''))}
     ${list('types','Jenis permintaan','', cfg.types.map(x => row('types', x, x)).join(''))}
@@ -248,8 +254,8 @@ function settings() {
 function saveSettings() {
   const val = id => $(id).value.trim();
   const lists = {};
-  for (const kind of ['users','projects','priorities','types','sources']) {
-    const rows = [...document.querySelectorAll(`[data-kind="${kind}"]`)].map(r => ({old:r.dataset.old, name:r.querySelector('.n').value.trim(), x:r.querySelector('.x')?.value.trim() ?? ''}));
+  for (const kind of ['departments','users','projects','priorities','types','sources']) {
+    const rows = [...document.querySelectorAll(`[data-kind="${kind}"]`)].map(r => ({old:r.dataset.old, name:r.querySelector('.n').value.trim(), x:r.querySelector('.x')?.value.trim() ?? '', d:r.querySelector('.d')?.value ?? ''}));
     const names = rows.map(r => r.name.toLowerCase());
     if (!rows.length || names.includes('') || new Set(names).size !== names.length) return notify('Daftar tidak boleh kosong atau bernama kembar.');
     lists[kind] = rows;
@@ -283,19 +289,21 @@ function matching() {
     && (!filters.project || t.project === filters.project)
     && (!filters.status || t.status === filters.status)
     && (!filters.priority || (t.priority || '-') === filters.priority)
-    && (!q || `${t.id} ${t.title} ${t.requester} ${t.description}`.toLowerCase().includes(q)))
+    && (!filters.department || t.department === filters.department)
+    && (!q || `${t.id} ${t.title} ${t.requester} ${t.department} ${t.description}`.toLowerCase().includes(q)))
     .sort((a, b) => rank(a) - rank(b) || b.created.localeCompare(a.created));
 }
 
 function listing() {
-  return header(isAdmin() ? 'Semua tiket' : 'Tiket saya') +
+  return header(isAdmin() ? 'Semua tiket' : 'Tiket ' + esc(userDept)) +
     `<section class="panel"><div class="chips">${Object.entries(QUICK).map(([k, [name, fn]]) =>
       `<button class="chip ${filters.quick === k ? 'on' : ''}" data-quick="${k}">${name} ${visible().filter(fn).length}</button>`).join('')}</div>
-    <div class="filters">
+    <div class="filters ${isAdmin() && multiDept() ? 'dep' : ''}">
       <input data-f="q" id="search" value="${esc(filters.q)}" placeholder="Cari tiket…" aria-label="Cari tiket">
       <select data-f="project" aria-label="Proyek"><option value="">Semua proyek</option>${opts(Object.keys(PROJECTS), filters.project)}</select>
       <select data-f="status" aria-label="Status"><option value="">Semua status</option>${opts(Object.keys(LABEL), filters.status, LABEL)}</select>
       <select data-f="priority" aria-label="Prioritas"><option value="">Semua prioritas</option>${opts([...PRIO, '-'], filters.priority, {'-':'Belum ditentukan'})}</select>
+      ${isAdmin() && multiDept() ? `<select data-f="department" aria-label="Departemen"><option value="">Semua departemen</option>${opts(cfg.departments, filters.department)}</select>` : ''}
     </div><div id="results">${table(matching())}</div></section>`;
 }
 
@@ -333,7 +341,8 @@ function form() {
       <div class="fg"><label for="requester">Pemohon</label><select id="requester">${opts([...cfg.users.map(u => u.name), cfg.adminName])}</select></div>
       <div class="fg"><label for="source">Sumber</label><select id="source">${opts(cfg.sources)}</select></div>
       <div class="fg"><label for="priority">Prioritas</label><select id="priority"><option value="">Belum ditentukan</option>${opts(PRIO)}</select></div>
-      <div class="fg"><label for="due">Target selesai</label><input type="date" id="due" min="${day()}"></div></div>`
+      <div class="fg"><label for="due">Target selesai</label><input type="date" id="due" min="${day()}"></div>
+      ${multiDept() ? `<div class="fg"><label for="department">Departemen</label><select id="department" disabled>${opts(cfg.departments, deptOf(cfg.users[0]?.name))}</select></div>` : ''}</div>`
     : ''}
     <button class="btn pri">${isAdmin() ? 'Simpan tiket' : 'Kirim permintaan'}</button>
     <button type="button" class="btn" data-go="tickets">Batal</button></form>`;
@@ -347,7 +356,7 @@ function detail(id) {
     <section class="panel"><div class="row"><small>${esc(t.id)} · ${esc(t.project)}</small>${pill(t.status)}</div>
       <h1 style="margin:12px 0 8px">${esc(t.title)}</h1><p style="white-space:pre-wrap">${esc(t.description)}</p>
       ${t.hasImage ? `<img class="shot" src="api/tickets/${encodeURIComponent(t.id)}/image?v=${t.version}" alt="Lampiran tiket">` : ''}
-      <p style="margin-top:14px"><small>${esc(t.requester)} · ${esc(t.type)} · via ${esc(t.source)} · dibuat ${fmt(t.created)}</small></p></section>
+      <p style="margin-top:14px"><small>${esc(t.requester)}${multiDept() ? ' · ' + esc(t.department) : ''} · ${esc(t.type)} · via ${esc(t.source)} · dibuat ${fmt(t.created)}</small></p></section>
     <section class="panel"><h2 style="margin-bottom:14px">Diskusi & riwayat</h2>
       ${t.comments.map(c => `<div class="log ${c.system ? 'sys' : ''}"><strong>${esc(c.by)}</strong> <small>${esc(c.time)}</small><p>${esc(c.text)}</p></div>`).join('') || '<p class="fg">Belum ada aktivitas.</p>'}
       <div class="fg"><textarea id="comment" aria-label="Komentar" placeholder="Tulis komentar…"></textarea></div>
@@ -358,7 +367,7 @@ function detail(id) {
     <div class="fg"><label for="ddue">Target selesai</label><input type="date" id="ddue" value="${esc(t.due)}"></div>
     <button class="btn pri" id="save" style="width:100%">Simpan perubahan</button>`
   : `<h2 class="fg">Informasi tiket</h2><p class="fg">Status<br>${pill(t.status)}</p><p class="fg">Prioritas<br>${prio(t.priority)}</p><p class="fg">Target selesai<br><strong>${fmt(t.due)}</strong></p>
-    ${t.status === 'Done' ? '<p class="fg">Sudah sesuai?</p><div class="row"><button class="btn pri" data-confirm="Closed">Ya, tutup tiket</button><button class="btn" data-confirm="Reopened">Buka lagi</button></div>' : ''}`}
+    ${t.status === 'Done' && t.requester === userName ? '<p class="fg">Sudah sesuai?</p><div class="row"><button class="btn pri" data-confirm="Closed">Ya, tutup tiket</button><button class="btn" data-confirm="Reopened">Buka lagi</button></div>' : ''}`}
   </section></div>`;
 }
 
@@ -379,11 +388,11 @@ function render() {
   if (!isAdmin() && ['board','projects','settings'].includes(page)) page = 'dashboard';
   const nav = isAdmin()
     ? [['dashboard','home','Ringkasan'],['tickets','list','Semua tiket'],['board','board','Papan kerja'],['projects','folder','Proyek'],['settings','gear','Pengaturan']]
-    : [['dashboard','home','Beranda'],['tickets','list','Tiket saya'],['new','plus','Buat tiket']];
+    : [['dashboard','home','Beranda'],['tickets','list','Tiket departemen'],['new','plus','Buat tiket']];
   const pending = tickets.filter(review).length;
   const html = nav.map(([p, i, name]) => `<button data-go="${p}" class="${page === p ? 'on' : ''}">${icon(i)}<span>${name}</span>${isAdmin() && p === 'tickets' && pending ? `<span class="count">${pending}</span>` : ''}</button>`).join('');
   $('#nav').innerHTML = $('#mnav').innerHTML = html;
-  $('#who').innerHTML = `<span class="ava">${esc((isAdmin() ? cfg.adminName : userName).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${esc(isAdmin() ? cfg.adminName : userName)}</strong><br><small>${isAdmin() ? 'Administrator' : 'Pengguna'}</small></div>`;
+  $('#who').innerHTML = `<span class="ava">${esc((isAdmin() ? cfg.adminName : userName).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${esc(isAdmin() ? cfg.adminName : userName)}</strong><br><small>${isAdmin() ? 'Administrator' : 'Pengguna · ' + esc(userDept)}</small></div>`;
   $('#appname').textContent = cfg.appName; $('#tip').textContent = '';
   $('#view').innerHTML = {dashboard, tickets:listing, board, projects, settings, new:form, detail:() => detail(id)}[page]?.() ?? dashboard();
   const key = role + location.hash, fresh = key !== lastView; lastView = key;
@@ -394,7 +403,8 @@ function render() {
 async function create(image) {
   if (inflight) return;
   const body = {project:$('#project').value, type:$('#type').value, title:$('#title').value.trim(), description:$('#desc').value.trim()};
-  if (isAdmin()) Object.assign(body, {requester:$('#requester').value.trim(), source:$('#source').value, priority:$('#priority').value, due:$('#due').value});
+  if (isAdmin()) Object.assign(body, {requester:$('#requester').value.trim(), source:$('#source').value, priority:$('#priority').value, due:$('#due').value,
+    department:$('#department')?.value || cfg.departments[0]});
   if (image) body.image = image;
   inflight = true;
   try { const s = await api('POST', 'api/tickets', body); applyState(s); go('detail/' + s.created); notify(`Tiket ${s.created} dibuat`); }
@@ -468,6 +478,12 @@ document.addEventListener('mousemove', e => {
 });
 
 document.addEventListener('change', async e => {
+  if (e.target.id === 'requester' && $('#department')) {
+    const dept = deptOf(e.target.value);
+    $('#department').disabled = Boolean(dept);
+    if (dept) $('#department').value = dept;
+    return;
+  }
   if (e.target.dataset.move) return changeStatus(tickets.find(t => t.id === e.target.dataset.move), e.target.value);
   if (e.target.id !== 'import') return;
   const file = e.target.files[0];

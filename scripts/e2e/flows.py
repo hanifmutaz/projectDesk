@@ -1,7 +1,7 @@
 """
 Uji alur end-to-end di browser terhadap server (`npm run dev:mem`, data contoh segar).
 Mencakup: login (nama diketik), buat tiket + lampiran, kelola status, kanban drag-and-drop,
-konfirmasi user, komentar, konflik edit bersamaan, pengaturan akun, mode gelap, logout.
+konfirmasi user, komentar, konflik edit bersamaan, pengaturan akun, departemen, mode gelap, logout.
 """
 import base64, os, sys, tempfile
 from playwright.sync_api import sync_playwright, expect
@@ -101,6 +101,30 @@ with sync_playwright() as pw:
     rows.last.locator('.n').fill('Rudi'); rows.last.locator('.x').fill('5555')
     a.click('#settings button.pri'); toast(a, 'Pengaturan disimpan')
     r = ctx(b); login(r, 'Rudi', '5555'); expect(r.locator('h1')).to_contain_text('Halo, Rudi'); step('tambah akun via Pengaturan → bisa login')
+
+    # ---- Departemen ----
+    go(a, '#settings')
+    a.click('[data-add="departments"]')
+    a.locator('#list-departments .srow').last.locator('.n').fill('Maintenance')
+    a.click('#settings button.pri'); toast(a, 'Pengaturan disimpan')
+    go(a, '#settings')
+    a.locator('#list-users .srow').filter(has=a.locator('.n[value="Budi"]')).locator('.d').select_option('Maintenance')
+    a.click('#settings button.pri'); toast(a, 'Pengaturan disimpan'); step('tambah departemen + pindahkan Budi ke Maintenance')
+    go(a, '#new')
+    a.fill('#title', 'Mesin press bunyi'); a.fill('#desc', 'Dicek tim maintenance')
+    a.select_option('#requester', 'Budi')
+    expect(a.locator('#department')).to_have_value('Maintenance'); expect(a.locator('#department')).to_be_disabled()
+    a.click('#form button.pri'); toast(a, 'dibuat')
+    mt = a.evaluate("location.hash").split('/')[-1]; step(f'admin catat tiket untuk Budi → otomatis departemen Maintenance ({mt})')
+    go(a, '#tickets'); a.select_option('[data-f="department"]', 'Maintenance')
+    expect(a.locator('#results tr[data-open]')).to_have_count(1); step('admin filter per departemen')
+    bu = ctx(b); login(bu, 'Budi', '2222')
+    go(bu, '#tickets'); bu.click('[data-quick="semua"]')
+    expect(bu.locator('#results tr[data-open]')).to_have_count(1); expect(bu.locator(f'tr[data-open="{mt}"]')).to_be_visible()
+    expect(bu.locator('#who')).to_contain_text('Maintenance'); step('Budi hanya melihat tiket Maintenance')
+    go(u, '#tickets'); u.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); u.wait_for_timeout(600); u.click('[data-quick="semua"]')
+    expect(u.locator(f'tr[data-open="{mt}"]')).to_have_count(0)
+    expect(u.locator('tr[data-open="PD-021"]')).to_be_visible(); step('Andi tidak melihat tiket Maintenance, tapi melihat tiket rekan (Siti) di departemennya')
 
     go(a, '#dashboard')
     assert a.evaluate("document.documentElement.dataset.theme") == 'light'

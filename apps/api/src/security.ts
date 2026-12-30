@@ -27,7 +27,7 @@ export async function sessionAccount(q: Q, token: string | undefined): Promise<(
   const s = (await q.query<{ account_id: number; expires_at: Date | string }>('SELECT account_id, expires_at FROM sessions WHERE id = $1', [sid])).rows[0];
   if (!s) return null;
   if (new Date(s.expires_at).getTime() <= Date.now()) { await q.query('DELETE FROM sessions WHERE id = $1', [sid]); return null; }
-  const a = (await q.query<Account>('SELECT id, name, role, pin_hash, sort FROM accounts WHERE id = $1', [s.account_id])).rows[0];
+  const a = (await q.query<Account>('SELECT id, name, role, pin_hash, sort, department FROM accounts WHERE id = $1', [s.account_id])).rows[0];
   return a ? { ...a, sid } : null;
 }
 export async function dropSession(q: Q, token: string | undefined) {
