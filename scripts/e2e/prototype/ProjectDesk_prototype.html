@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProjectDesk — Ticket Workspace</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:#1d2739;background:#f5f7fa;--line:#e4e8ef;--muted:#66718a;--brand:#4356b4;--brand-soft:#eceffb;--card:#fff;--red:#b4433c}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #a4b7ff;outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.app{display:flex;min-height:100vh}
+.side{width:232px;background:var(--card);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:26px;position:sticky;top:0;height:100vh;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:750;padding:0 8px}
+.logo{width:32px;height:32px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center}
+.nav{display:grid;gap:3px}
+.nav button{display:flex;align-items:center;gap:12px;border:0;background:none;padding:10px 12px;border-radius:8px;color:var(--muted);font-weight:550;text-align:left}
+.nav button:hover{background:#f3f5f9}.nav button.on{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.count{margin-left:auto;font-size:11px;background:#fff0d6;color:#8a5a0c;border-radius:20px;padding:2px 8px}
+.who{margin-top:auto;border-top:1px solid var(--line);padding:16px 6px 0;display:flex;gap:10px;align-items:center}
+.ava{width:34px;height:34px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:750;font-size:12px}
+small,.muted{color:var(--muted);font-size:12px}
+.work{flex:1;min-width:0}
+.top{height:54px;position:sticky;top:0;z-index:4;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:0 16px}
+.seg{display:flex;background:#eef1f6;border-radius:9px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:7px;font-size:12px;font-weight:650;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--brand);box-shadow:0 1px 4px #0001}
+main{padding:16px 16px 40px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:21px;letter-spacing:-.5px;margin:0}h2{font-size:15px;margin:0}p{margin:0;color:var(--muted);line-height:1.6}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.btn:hover{background:#f5f7fa}.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}.btn.pri:hover{background:#37489c}
+.btn.sm{font-size:12px;padding:6px 10px}
+.panel,.metric{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.panel{padding:16px;margin-bottom:12px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.metric{padding:16px 18px;text-align:left}
+.metric:hover{border-color:#aab6e8}.metric b{display:block;font-size:28px;margin:4px 0 2px}.metric.alert b{color:var(--red)}
+.split{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);gap:12px;align-items:start}
+.item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px}
+.item:last-child{border:0}.item strong{display:block;margin-bottom:3px;font-size:13px}
+table{width:100%;border-collapse:collapse;text-align:left}
+th{font-size:11px;text-transform:uppercase;color:var(--muted);background:#fafbfd}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line)}
+tbody tr{cursor:pointer}tbody tr:hover{background:#f8f9fe}tbody tr:last-child td{border:0}
+.pill{display:inline-block;padding:4px 8px;border-radius:6px;background:#eef1f6;color:#56627a;font-size:11px;font-weight:700;white-space:nowrap}
+.pill.blue{background:#e8eeff;color:#3f55ad}.pill.amber{background:#fff1d4;color:#85590c}.pill.green{background:#e3f4ea;color:#23704a}.pill.red{background:#fbe8e6;color:var(--red)}
+.late{color:var(--red);font-weight:700}
+input,select,textarea{width:100%;min-width:0;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 11px}
+textarea{resize:vertical;min-height:100px}input[type=color]{height:40px;padding:4px;cursor:pointer}
+.filters{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 12px;font-size:12px;font-weight:650;color:var(--muted)}
+.chip.on{background:var(--brand-soft);border-color:#c3ccef;color:var(--brand)}
+.board{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
+.lane{background:#ebeef4;border-radius:11px;padding:10px;min-height:300px;border:2px dashed transparent}
+.lane.over{border-color:var(--brand);background:var(--brand-soft)}
+.lane h2{font-size:12px;margin:3px 4px 10px;display:flex;justify-content:space-between}
+.task{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:8px;cursor:grab}
+.task strong{display:block;margin:6px 0 9px;line-height:1.4}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.fg{margin-bottom:16px}label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}
+.detail{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:18px;align-items:start}
+.log{border-left:2px solid var(--line);padding:2px 0 14px 14px}.log p{color:#3d4860;white-space:pre-wrap}
+.log.sys{padding-bottom:10px}.log.sys p{color:var(--muted);font-size:12px}
+.shot{max-width:100%;max-height:320px;border-radius:9px;border:1px solid var(--line);margin-top:14px;display:block}
+.bar{height:6px;background:#eef1f6;border-radius:6px;margin:14px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
+.proj{text-align:left;padding:20px}.proj:hover{border-color:#aab6e8}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.empty{padding:28px 10px;text-align:center;color:var(--muted)}
+.toast{position:fixed;right:20px;bottom:20px;background:#22304a;color:#fff;padding:11px 16px;border-radius:9px;z-index:9}
+.toast:empty{display:none}
+.charts{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.charts .panel{margin:0;min-width:0;display:flex;flex-direction:column}
+.c8{flex:8 1 540px}.c4{flex:4 1 300px}.c3{flex:3 1 230px}.c5{flex:5 1 340px}
+:root{--s1:#2a78d6;--s2:#eb6834}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:8px 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.hbar{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;width:100%;border:0;background:none;padding:5px 0;text-align:left;font-size:12px}
+.hbar:hover{background:#f5f7fa}.track{display:flex;gap:2px;height:14px}.track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--s1)}.track i+i{background:var(--s2)}
+.hbar b{text-align:right}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px}
+.plot{position:relative;flex:1;min-height:190px;border-bottom:1px solid var(--line)}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;display:block;stroke-width:2}.plot path{vector-effect:non-scaling-stroke}
+.hit{position:absolute;inset:0;display:flex}.col{flex:1}.col:hover{background:#4356b414;box-shadow:inset 1px 0 #4356b455}
+.donut{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin:auto 0}
+.donut svg,.gauge svg,.rings svg{width:150px;height:150px;stroke-width:5;stroke-linecap:butt}
+.donut circle,.rings circle{cursor:pointer;transition:stroke-width .2s}.donut circle:hover{stroke-width:7}
+svg text{stroke:none;fill:#1d2739;font-weight:750;text-anchor:middle}
+.keys{display:grid;gap:2px;min-width:140px}.keys button{display:flex;align-items:center;gap:8px;border:0;background:none;padding:4px 6px;border-radius:6px;font-size:12px}.keys button:hover{background:#f3f5f9}.keys i{width:10px;height:10px;border-radius:3px}.keys b{margin-left:auto}
+.gauge{margin:auto 0;width:100%;text-align:center}.gauge small{display:block}.gauge svg{display:block;margin:auto;width:100%;max-width:210px;height:auto;stroke-width:9;stroke-linecap:round}
+.rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:auto 0}.rings button{border:0;background:none;padding:6px 2px;border-radius:9px;font-size:12px;display:grid;justify-items:center;gap:3px}.rings button:hover{background:#f5f7fa}.rings svg{width:84px;height:84px;stroke-width:4}
+.tip{position:fixed;pointer-events:none;background:#22304a;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;z-index:10;white-space:pre-line}.tip:empty{display:none}
+details{font-size:12px;margin-top:10px;color:var(--muted)}details table{margin-top:6px}details tbody tr{cursor:default}
+.srow{display:grid;grid-template-columns:1fr 110px 36px;gap:8px;margin-bottom:8px}.srow.one{grid-template-columns:1fr 36px}
+@media(max-width:900px){.charts{grid-template-columns:1fr}}
+.mobile{display:none}
+svg.hrs{width:44px;height:24px;fill:#003f97;stroke:none}.toplogo{display:none}
+#login{min-height:100vh;display:grid;place-items:center;padding:16px}#login[hidden],.app[hidden]{display:none}
+#login form{width:100%;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px;animation:up .4s}
+#login svg.hrs{display:block;width:110px;height:60px;margin:0 auto 8px}#login h1{text-align:center;margin-bottom:18px}#login .btn{width:100%}
+.err{color:var(--red);font-size:12px;margin-bottom:10px;min-height:16px}
+.move{display:none}
+@media(pointer:coarse){.move{display:block;margin-top:8px;padding:6px 8px;font-size:12px}}
+/* animasi */
+.metric,.task,.proj,.btn,.chip,.nav button{transition:transform .18s,box-shadow .18s,background-color .18s,border-color .18s}
+.metric:hover,.task:hover,.proj:hover{transform:translateY(-2px);box-shadow:0 8px 20px #1d273914}.btn:active,.chip:active{transform:scale(.96)}
+.hbar .track i{transform-origin:left}
+.enter>*{animation:up .4s both}.enter>*:nth-child(2){animation-delay:.05s}.enter>*:nth-child(3){animation-delay:.1s}.enter>*:nth-child(4){animation-delay:.15s}
+.enter tbody tr,.enter .task{animation:up .35s both;animation-delay:.08s}
+.enter .track i,.enter .bar i{animation:grow .8s .1s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
+.enter .arc{animation:sweep .9s .1s cubic-bezier(.2,.8,.2,1) both}
+.enter .plot svg{animation:reveal 1.1s .1s ease-out both}
+.toast,.tip{animation:up .2s}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes sweep{from{stroke-dasharray:0 100}}
+@keyframes reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+@media(max-width:1050px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.split,.detail{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}}
+@media(min-width:721px) and (max-width:1100px){.side{width:66px;padding:18px 9px;align-items:center}.side #appname,.side .nav span:not(.count),.side .nav .count,.who div{display:none}.side .nav button{justify-content:center;width:46px}}
+@media(max-width:720px){
+.toplogo{display:block;margin-right:auto}
+.cards{grid-template-columns:1fr 1fr;gap:8px}main{padding:12px 10px 84px}.board{grid-template-columns:repeat(5,80vw);scroll-snap-type:x mandatory}.lane{scroll-snap-align:start}.c8,.c4,.c3,.c5{flex-basis:100%}
+details thead{display:table-header-group}details table{display:table}details tbody{display:table-row-group}details tr{display:table-row;border:0}details td{display:table-cell}
+.side{display:none}.top{padding:0 14px}main{padding:20px 14px 90px}
+.grid2,.pgrid,.filters{grid-template-columns:1fr}
+thead{display:none}table,tbody{display:block}tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:10px}td{border:0;padding:0;font-size:12px}td:first-child{flex-basis:100%;font-size:14px}td:last-child{margin-left:auto}
+.mobile[hidden]{display:none}.mobile{display:flex;position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:6px 4px max(6px,env(safe-area-inset-bottom));z-index:5}
+.mobile button{text-align:center;justify-content:center;flex:1;min-width:0;border:0;background:none;color:var(--muted);font-size:11px;display:grid;justify-items:center;gap:3px;padding:4px 8px}
+.mobile button.on{color:var(--brand);font-weight:700}.mobile .count{display:none}
+.toast{bottom:76px;left:14px;right:14px;text-align:center}
+}
+</style>
+</head>
+<body>
+<div id="login" hidden></div>
+<div class="app" hidden>
+  <aside class="side">
+    <div class="brand"><svg class="hrs" viewBox="0 0 147 80" role="img" aria-label="Hirose"><path transform="translate(41,0)" d="M0 0 C5.2658008 -0.06915205 10.53000412 -0.12879947 15.79589844 -0.16479492 C17.58436443 -0.17981184 19.37279403 -0.20023158 21.16113281 -0.22631836 C23.74293031 -0.26301615 26.32423779 -0.27979745 28.90625 -0.29296875 C29.69616333 -0.30845261 30.48607666 -0.32393646 31.29992676 -0.33988953 C38.03827757 -0.34189807 43.45081302 1.0049841 48.875 5.25 C54.3230026 12.30035631 53.60347856 21.52427879 53 30 C51.99377637 34.7065299 50.14728694 38.72369854 48 43 C57.97288613 56.14299484 57.97288613 56.14299484 72.5390625 62.41796875 C78.40124565 62.78154515 84.15491797 62.52417825 90 62 C90 56.39 90 50.78 90 45 C84.71970903 45.1569867 84.71970903 45.1569867 79.44116211 45.36035156 C74.06612567 45.4401629 70.13298635 44.56693382 66 41 C61.34463276 35.14300388 61.38841199 29.73256618 61.5 22.4375 C61.47679688 20.91479492 61.47679688 20.91479492 61.453125 19.36132812 C61.4840652 13.44014768 61.80985028 9.53234529 66 5 C70.64486517 1.25246756 74.20270707 0.4407726 80.0234375 0.609375 C80.76961334 0.61503479 81.51578918 0.62069458 82.28457642 0.62652588 C84.64872637 0.64877102 87.01131459 0.69894016 89.375 0.75 C90.98565507 0.77008056 92.59633409 0.7883286 94.20703125 0.8046875 C98.13909448 0.84518249 102.0678165 0.92348183 106 1 C106 6.28 106 11.56 106 17 C96.76 17 87.52 17 78 17 C78 20.96 78 24.92 78 29 C79.22976562 28.95359375 80.45953125 28.9071875 81.7265625 28.859375 C83.3593506 28.82183964 84.99216511 28.78544138 86.625 28.75 C87.43324219 28.71648438 88.24148437 28.68296875 89.07421875 28.6484375 C94.54978315 28.55940393 97.78468677 29.16789706 102 33 C107.09196326 39.29505607 106.56778078 45.72464036 106.4375 53.5625 C106.44458984 54.76841797 106.45167969 55.97433594 106.45898438 57.21679688 C106.41474988 63.3790018 106.20868853 67.58854607 103 73 C94.08736549 81.04310919 79.73311767 79.47547637 68.265625 79.13671875 C60.9834982 78.75826712 56.17795592 77.40566504 50.71313477 72.25927734 C48.16782013 69.34184427 45.84868437 66.33718371 43.64013672 63.15820312 C40.2948883 58.75629839 35.9207191 55.39311416 31.46875 52.1640625 C28.4818083 49.82903268 26.31691404 47.85916904 25.65625 43.98339844 C25.31118877 38.96491413 25.59035729 34.00674425 26 29 C29.3 29 32.6 29 36 29 C36 25.04 36 21.08 36 17 C29.73 17 23.46 17 17 17 C17 31.85 17 46.7 17 62 C19.31 62 21.62 62 24 62 C24 67.28 24 72.56 24 78 C16.08 78 8.16 78 0 78 C0 67.11 0 56.22 0 45 C-5.61 45 -11.22 45 -17 45 C-17 55.89 -17 66.78 -17 78 C-24.92 78 -32.84 78 -41 78 C-41 72.72 -41 67.44 -41 62 C-38.36 62 -35.72 62 -33 62 C-33 47.15 -33 32.3 -33 17 C-35.64 17 -38.28 17 -41 17 C-41 11.72 -41 6.44 -41 1 C-33.08 1 -25.16 1 -17 1 C-17 10.24 -17 19.48 -17 29 C-11.39 29 -5.78 29 0 29 C0 19.43 0 9.86 0 0 Z "/></svg><span id="appname"></span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <div class="work">
+    <header class="top">
+      <svg class="hrs toplogo" viewBox="0 0 147 80" role="img" aria-label="Hirose"><path transform="translate(41,0)" d="M0 0 C5.2658008 -0.06915205 10.53000412 -0.12879947 15.79589844 -0.16479492 C17.58436443 -0.17981184 19.37279403 -0.20023158 21.16113281 -0.22631836 C23.74293031 -0.26301615 26.32423779 -0.27979745 28.90625 -0.29296875 C29.69616333 -0.30845261 30.48607666 -0.32393646 31.29992676 -0.33988953 C38.03827757 -0.34189807 43.45081302 1.0049841 48.875 5.25 C54.3230026 12.30035631 53.60347856 21.52427879 53 30 C51.99377637 34.7065299 50.14728694 38.72369854 48 43 C57.97288613 56.14299484 57.97288613 56.14299484 72.5390625 62.41796875 C78.40124565 62.78154515 84.15491797 62.52417825 90 62 C90 56.39 90 50.78 90 45 C84.71970903 45.1569867 84.71970903 45.1569867 79.44116211 45.36035156 C74.06612567 45.4401629 70.13298635 44.56693382 66 41 C61.34463276 35.14300388 61.38841199 29.73256618 61.5 22.4375 C61.47679688 20.91479492 61.47679688 20.91479492 61.453125 19.36132812 C61.4840652 13.44014768 61.80985028 9.53234529 66 5 C70.64486517 1.25246756 74.20270707 0.4407726 80.0234375 0.609375 C80.76961334 0.61503479 81.51578918 0.62069458 82.28457642 0.62652588 C84.64872637 0.64877102 87.01131459 0.69894016 89.375 0.75 C90.98565507 0.77008056 92.59633409 0.7883286 94.20703125 0.8046875 C98.13909448 0.84518249 102.0678165 0.92348183 106 1 C106 6.28 106 11.56 106 17 C96.76 17 87.52 17 78 17 C78 20.96 78 24.92 78 29 C79.22976562 28.95359375 80.45953125 28.9071875 81.7265625 28.859375 C83.3593506 28.82183964 84.99216511 28.78544138 86.625 28.75 C87.43324219 28.71648438 88.24148437 28.68296875 89.07421875 28.6484375 C94.54978315 28.55940393 97.78468677 29.16789706 102 33 C107.09196326 39.29505607 106.56778078 45.72464036 106.4375 53.5625 C106.44458984 54.76841797 106.45167969 55.97433594 106.45898438 57.21679688 C106.41474988 63.3790018 106.20868853 67.58854607 103 73 C94.08736549 81.04310919 79.73311767 79.47547637 68.265625 79.13671875 C60.9834982 78.75826712 56.17795592 77.40566504 50.71313477 72.25927734 C48.16782013 69.34184427 45.84868437 66.33718371 43.64013672 63.15820312 C40.2948883 58.75629839 35.9207191 55.39311416 31.46875 52.1640625 C28.4818083 49.82903268 26.31691404 47.85916904 25.65625 43.98339844 C25.31118877 38.96491413 25.59035729 34.00674425 26 29 C29.3 29 32.6 29 36 29 C36 25.04 36 21.08 36 17 C29.73 17 23.46 17 17 17 C17 31.85 17 46.7 17 62 C19.31 62 21.62 62 24 62 C24 67.28 24 72.56 24 78 C16.08 78 8.16 78 0 78 C0 67.11 0 56.22 0 45 C-5.61 45 -11.22 45 -17 45 C-17 55.89 -17 66.78 -17 78 C-24.92 78 -32.84 78 -41 78 C-41 72.72 -41 67.44 -41 62 C-38.36 62 -35.72 62 -33 62 C-33 47.15 -33 32.3 -33 17 C-35.64 17 -38.28 17 -41 17 C-41 11.72 -41 6.44 -41 1 C-33.08 1 -25.16 1 -17 1 C-17 10.24 -17 19.48 -17 29 C-11.39 29 -5.78 29 0 29 C0 19.43 0 9.86 0 0 Z "/></svg>
+      <small id="me"></small><button class="btn sm" data-logout>Keluar</button>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+<nav class="nav mobile" id="mnav"></nav>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const LABEL = {'Submitted':'Baru masuk','Under Review':'Ditinjau','Backlog':'Antrean','In Progress':'Dikerjakan','Testing':'Pengujian','Done':'Selesai','Closed':'Ditutup','On Hold':'Ditunda','Rejected':'Ditolak','Reopened':'Dibuka kembali'};
+const TONE = {'Submitted':'amber','Under Review':'amber','In Progress':'blue','Testing':'blue','Done':'green','Closed':'green','Rejected':'red','Reopened':'red'};
+// [judul, status di kolom ini, status saat kartu dijatuhkan ke sini]
+const LANES = [
+  ['Masuk',['Submitted','Under Review','Reopened'],'Under Review'],
+  ['Antrean',['Backlog','On Hold'],'Backlog'],
+  ['Dikerjakan',['In Progress'],'In Progress'],
+  ['Pengujian',['Testing'],'Testing'],
+  ['Selesai',['Done','Closed','Rejected'],'Done']
+];
+const DEFAULTS = {
+  appName:'ProjectDesk', adminName:'Hanif Mutaz', adminPin:'1234', users:[{name:'Andi',pin:'1111'},{name:'Budi',pin:'2222'},{name:'Siti',pin:'3333'}], accent:'#003f97', defaultQuick:'aktif', trendDays:14,
+  charts:{trend:true, status:true, priority:true, ontime:true, project:true},
+  projects:[{name:'Production Dashboard',code:'PD'},{name:'Kanriban',code:'KB'},{name:'ConMas Integration',code:'CM'},{name:'General',code:'GN'}],
+  priorities:[{name:'Critical',days:1},{name:'High',days:3},{name:'Medium',days:7},{name:'Low',days:14}],
+  types:['Bug','Feature Request','Improvement','Task','Support'],
+  sources:['WhatsApp','Rapat','Obrolan langsung','Portal','Internal'],
+  labels:{...LABEL}
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let cfg = clone(DEFAULTS), PROJECTS, PRIO, TYPES, PTONE;
+function applyConfig() {
+  PROJECTS = Object.fromEntries(cfg.projects.map(p => [p.name, p.code]));
+  PRIO = cfg.priorities.map(p => p.name);
+  PTONE = Object.fromEntries(PRIO.map((p, i) => [p, ['red','amber','blue'][i] || '']));
+  TYPES = cfg.types;
+  Object.assign(LABEL, cfg.labels);
+  const st = document.documentElement.style;
+  st.setProperty('--brand', cfg.accent); st.setProperty('--brand-soft', cfg.accent + '1a');
+  document.title = cfg.appName + ' — Ticket Workspace';
+}
+function merge(saved) { return {...clone(DEFAULTS), ...saved, charts:{...DEFAULTS.charts, ...saved?.charts}, labels:{...DEFAULTS.labels, ...saved?.labels}}; }
+try { const c = JSON.parse(localStorage.getItem('projectdesk_settings')); if (c) cfg = merge(c); } catch {}
+
+const ICON = {
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  board:'<path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/>', folder:'<path d="M3 6h6l2 2h10v11H3z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', ticket:'<path d="M4 6h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z"/>'
+};
+const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+// Tanggal contoh dibuat relatif terhadap hari ini supaya demo tidak basi
+const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+const mk = (id, project, title, type, requester, source, status, priority, due, created, description) =>
+  ({id, project, title, type, requester, source, status, priority, due, created, description, comments:[]});
+const seed = [
+  mk('PD-024','Production Dashboard','Grafik shift 2 tidak tampil','Bug','Andi','WhatsApp','Submitted','','',day(),'Grafik production tidak menampilkan data ketika filter shift 2 dipilih.'),
+  mk('KB-008','Kanriban','Periksa ketidaksesuaian PO dan CL','Bug','Budi','Portal','Under Review','High','',day(-1),'Nomor PO, CL, dan quantity terlihat tidak sesuai setelah impor.'),
+  mk('PD-021','Production Dashboard','Tambahkan fitur ekspor Excel','Feature Request','Siti','Rapat','In Progress','Medium',day(6),day(-3),'Tambahkan ekspor data produksi dalam format Excel.'),
+  mk('PD-019','Production Dashboard','Filter tanggal tidak tersimpan','Bug','Andi','Portal','In Progress','High',day(-2),day(-4),'Pilihan tanggal kembali ke nilai awal ketika halaman diperbarui.'),
+  mk('CM-003','ConMas Integration','Riwayat data stoppage time','Improvement','Hanif','Internal','Backlog','Medium','',day(-6),'Membuat tampilan riwayat stoppage time lintas shift.'),
+  mk('PD-018','Production Dashboard','Perbaikan tampilan mobile','Improvement','Andi','Portal','Done','Low','',day(-9),'Optimasi tampilan tabel pada layar kecil.')
+];
+Object.assign(seed.find(t => t.id === 'PD-018'), {due:day(-3), closedAt:day(-2)});
+[['GN-001','General','Reset akses akun operator',-12,-11],['KB-007','Kanriban','Label kanban salah cetak',-11,-7],['CM-002','ConMas Integration','Sinkronisasi form terlambat',-8,-5]]
+  .forEach(([id, p, title, c, d]) => seed.push({...mk(id, p, title, 'Support', 'Siti', 'Internal', 'Closed', 'Medium', day(d + 1), day(c), title + '.'), closedAt:day(d)}));
+
+let tickets = seed;
+try { const s = JSON.parse(localStorage.getItem('projectdesk_v1')); if (Array.isArray(s)) tickets = s; } catch {}
+const NOFILTER = () => ({q:'', lane:'', project:'', status:'', priority:'', quick:cfg.defaultQuick});
+applyConfig();
+let role = 'user', userName = '', filters = NOFILTER();
+let logged = false;
+function setSession(account) {
+  logged = Boolean(account); role = account?.role || 'user'; userName = account?.name || ''; filters = NOFILTER();
+  try { account ? sessionStorage.setItem('projectdesk_session', JSON.stringify(account)) : sessionStorage.removeItem('projectdesk_session'); } catch {}
+}
+try {
+  const a = JSON.parse(sessionStorage.getItem('projectdesk_session'));
+  if (a && (a.role === 'admin' || cfg.users.some(u => u.name === a.name))) setSession(a);
+} catch {}
+function loginView() {
+  return `<form id="login-form"><svg class="hrs" viewBox="0 0 147 80" role="img" aria-label="Hirose"><path transform="translate(41,0)" d="M0 0 C5.2658008 -0.06915205 10.53000412 -0.12879947 15.79589844 -0.16479492 C17.58436443 -0.17981184 19.37279403 -0.20023158 21.16113281 -0.22631836 C23.74293031 -0.26301615 26.32423779 -0.27979745 28.90625 -0.29296875 C29.69616333 -0.30845261 30.48607666 -0.32393646 31.29992676 -0.33988953 C38.03827757 -0.34189807 43.45081302 1.0049841 48.875 5.25 C54.3230026 12.30035631 53.60347856 21.52427879 53 30 C51.99377637 34.7065299 50.14728694 38.72369854 48 43 C57.97288613 56.14299484 57.97288613 56.14299484 72.5390625 62.41796875 C78.40124565 62.78154515 84.15491797 62.52417825 90 62 C90 56.39 90 50.78 90 45 C84.71970903 45.1569867 84.71970903 45.1569867 79.44116211 45.36035156 C74.06612567 45.4401629 70.13298635 44.56693382 66 41 C61.34463276 35.14300388 61.38841199 29.73256618 61.5 22.4375 C61.47679688 20.91479492 61.47679688 20.91479492 61.453125 19.36132812 C61.4840652 13.44014768 61.80985028 9.53234529 66 5 C70.64486517 1.25246756 74.20270707 0.4407726 80.0234375 0.609375 C80.76961334 0.61503479 81.51578918 0.62069458 82.28457642 0.62652588 C84.64872637 0.64877102 87.01131459 0.69894016 89.375 0.75 C90.98565507 0.77008056 92.59633409 0.7883286 94.20703125 0.8046875 C98.13909448 0.84518249 102.0678165 0.92348183 106 1 C106 6.28 106 11.56 106 17 C96.76 17 87.52 17 78 17 C78 20.96 78 24.92 78 29 C79.22976562 28.95359375 80.45953125 28.9071875 81.7265625 28.859375 C83.3593506 28.82183964 84.99216511 28.78544138 86.625 28.75 C87.43324219 28.71648438 88.24148437 28.68296875 89.07421875 28.6484375 C94.54978315 28.55940393 97.78468677 29.16789706 102 33 C107.09196326 39.29505607 106.56778078 45.72464036 106.4375 53.5625 C106.44458984 54.76841797 106.45167969 55.97433594 106.45898438 57.21679688 C106.41474988 63.3790018 106.20868853 67.58854607 103 73 C94.08736549 81.04310919 79.73311767 79.47547637 68.265625 79.13671875 C60.9834982 78.75826712 56.17795592 77.40566504 50.71313477 72.25927734 C48.16782013 69.34184427 45.84868437 66.33718371 43.64013672 63.15820312 C40.2948883 58.75629839 35.9207191 55.39311416 31.46875 52.1640625 C28.4818083 49.82903268 26.31691404 47.85916904 25.65625 43.98339844 C25.31118877 38.96491413 25.59035729 34.00674425 26 29 C29.3 29 32.6 29 36 29 C36 25.04 36 21.08 36 17 C29.73 17 23.46 17 17 17 C17 31.85 17 46.7 17 62 C19.31 62 21.62 62 24 62 C24 67.28 24 72.56 24 78 C16.08 78 8.16 78 0 78 C0 67.11 0 56.22 0 45 C-5.61 45 -11.22 45 -17 45 C-17 55.89 -17 66.78 -17 78 C-24.92 78 -32.84 78 -41 78 C-41 72.72 -41 67.44 -41 62 C-38.36 62 -35.72 62 -33 62 C-33 47.15 -33 32.3 -33 17 C-35.64 17 -38.28 17 -41 17 C-41 11.72 -41 6.44 -41 1 C-33.08 1 -25.16 1 -17 1 C-17 10.24 -17 19.48 -17 29 C-11.39 29 -5.78 29 0 29 C0 19.43 0 9.86 0 0 Z "/></svg><h1>${esc(cfg.appName)}</h1>
+    <div class="fg"><label for="account">Akun</label><select id="account"><option value="">${esc(cfg.adminName)} (Admin)</option>${opts(cfg.users.map(u => u.name))}</select></div>
+    <div class="fg"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" required></div>
+    <div class="err" id="err" role="alert"></div><button class="btn pri">Masuk</button></form>`;
+}
+function login() {
+  const name = $('#account').value, user = cfg.users.find(u => u.name === name);
+  if ($('#pin').value !== (name ? user?.pin : cfg.adminPin)) { $('#err').textContent = 'PIN salah'; $('#pin').value = ''; return; }
+  setSession(name ? {role:'user', name} : {role:'admin'});
+  lastView = null; history.replaceState(null, '', location.pathname); render();
+}
+
+const isAdmin = () => role === 'admin';
+const visible = () => isAdmin() ? tickets : tickets.filter(t => t.requester === userName);
+const done = t => ['Done','Closed'].includes(t.status);
+const inactive = t => done(t) || t.status === 'Rejected';
+const late = t => Boolean(t.due) && t.due < day() && !inactive(t);
+const review = t => ['Submitted','Under Review','Reopened'].includes(t.status);
+const working = t => ['In Progress','Testing'].includes(t.status);
+const rank = t => (late(t) ? 0 : 10) + (PRIO.includes(t.priority) ? PRIO.indexOf(t.priority) + 1 : PRIO.length + 1);
+const QUICK = {aktif:['Aktif', t => !inactive(t)], review:['Perlu ditinjau', review], kerja:['Dikerjakan', working],
+  telat:['Lewat target', late], selesai:['Selesai', done], semua:['Semua', () => true]};
+
+const fmt = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}) : '—';
+const pill = s => `<span class="pill ${TONE[s] || ''}">${esc(LABEL[s] || s)}</span>`;
+const prio = p => p ? `<span class="pill ${PTONE[p] || ''}">${esc(p)}</span>` : '<span class="muted">—</span>';
+const opts = (list, val, labels = {}) => list.map(x => `<option value="${esc(x)}" ${x === val ? 'selected' : ''}>${esc(labels[x] || x)}</option>`).join('');
+
+let timer;
+function notify(text) { $('#toast').textContent = text; clearTimeout(timer); timer = setTimeout(() => $('#toast').textContent = '', 2600); }
+function persist() { try { localStorage.setItem('projectdesk_v1', JSON.stringify(tickets)); return true; } catch { notify('Penyimpanan browser penuh atau tidak tersedia.'); return false; } }
+function log(t, text, system = true) {
+  t.comments.push({by: isAdmin() ? cfg.adminName : userName, time: new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}), text, system});
+}
+function setStatus(t, s) { if (!t || !Object.hasOwn(LABEL,s)) return false; if (t.status === s) return true;
+  if (s === 'Closed' && t.status !== 'Done') { notify('Tiket harus Done sebelum Closed.'); return false; }
+  if (s === 'Done' && !['In Progress','Testing','Done'].includes(t.status)) { notify('Pindahkan ke Dikerjakan atau Pengujian sebelum Done.'); return false; }
+  if (t.status === 'Closed' && s !== 'Reopened') { notify('Tiket Closed harus dibuka kembali terlebih dahulu.'); return false; } log(t, `Status: ${LABEL[t.status]} → ${LABEL[s]}`); t.status = s;
+  if (s === 'Done') t.resolvedAt ||= day();
+  if (s === 'Closed') { t.resolvedAt ||= day(); t.closedAt ||= day(); t.verifiedBy ||= (isAdmin() ? cfg.adminName : userName); }
+  if (s !== 'Closed') { delete t.closedAt; delete t.verifiedBy; }
+  if (!['Done','Closed'].includes(s)) delete t.resolvedAt; return true; }
+
+// Routing via hash: tombol Back browser dan link per tiket berfungsi
+const route = () => { const [page, id] = location.hash.slice(1).split('/'); return {page: page || 'dashboard', id}; };
+function go(hash) { if (location.hash === '#' + hash) render(); else location.hash = hash; }
+function openList(quick, extra = {}) { filters = {...NOFILTER(), quick, ...extra}; go('tickets'); }
+
+const header = title => `<div class="head"><h1>${title}</h1>
+  <button class="btn pri" data-go="new">${icon('plus')}${isAdmin() ? 'Catat tiket' : 'Buat tiket'}</button></div>`;
+
+function table(list) {
+  if (!list.length) return '<div class="empty">Tidak ada tiket yang sesuai.</div>';
+  return `<table><thead><tr><th>Permintaan</th><th>Status</th><th>Prioritas</th><th>Proyek</th><th>Target</th></tr></thead><tbody>${list.map(t => `
+    <tr data-open="${esc(t.id)}" tabindex="0">
+      <td><strong>${esc(t.title)}</strong><br><small>${esc(t.id)} · ${esc(t.requester)}</small></td>
+      <td>${pill(t.status)}</td><td>${prio(t.priority)}</td><td>${esc(t.project)}</td>
+      <td class="${late(t) ? 'late' : ''}">${fmt(t.due)}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+function dashboard() {
+  const v = visible();
+  const metric = (label, q) => { const n = v.filter(QUICK[q][1]).length;
+    return `<button class="metric ${q === 'telat' && n ? 'alert' : ''}" data-quick="${q}"><small>${label}</small><b data-count="${n}">${n}</b></button>`; };
+  const focus = v.filter(t => !inactive(t) && (late(t) || review(t) || ['Critical','High'].includes(t.priority))).sort((a, b) => rank(a) - rank(b));
+  const recent = [...v].sort((a, b) => b.created.localeCompare(a.created)).slice(0, 5);
+  return header(isAdmin() ? 'Ringkasan' : 'Halo, ' + esc(userName)) +
+    `<div class="cards">${metric('Tiket aktif','aktif')}${metric('Perlu ditinjau','review')}
+     ${metric('Dikerjakan','kerja')}${isAdmin() ? metric('Lewat target','telat') : metric('Selesai','selesai')}</div>${isAdmin() ? charts() : ''}
+     <div class="split"><section class="panel"><div class="phead"><h2>Terbaru</h2><button class="btn sm" data-quick="semua">Lihat semua</button></div>${table(recent)}</section>
+     <section class="panel"><h2>${isAdmin() ? 'Perlu perhatian' : 'Menunggu konfirmasi kamu'}</h2>${
+       (isAdmin() ? focus : v.filter(t => t.status === 'Done')).slice(0, 6).map(t => `<button class="item" data-open="${esc(t.id)}">
+        <strong>${esc(t.title)}</strong><small class="${late(t) ? 'late' : ''}">${esc(t.id)} · ${late(t) ? 'Lewat target ' + fmt(t.due) : LABEL[t.status]}${t.priority ? ' · ' + esc(t.priority) : ''}</small></button>`).join('')
+       || '<div class="empty">Tidak ada.</div>'}</section></div>`;
+}
+
+const tip = text => `data-tip="${esc(text)}"`;
+const COLORS = ['#2a78d6','#eb6834','#1baf7a','#eda100','#4a3aa7'];
+const go2 = f => `data-chart="${esc(JSON.stringify(f))}" tabindex="0" role="button"`;
+const panel = (cls, title, body) => `<section class="panel ${cls}"><h2 class="fg">${title}</h2>${body}</section>`;
+const arc = (pct, start, color, extra = '') => `<circle class="arc" cx="21" cy="21" r="16" fill="none" stroke="${color}" pathLength="100" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${-start}" transform="rotate(-90 21 21)" ${extra}></circle>`;
+const track = '<circle cx="21" cy="21" r="16" fill="none" stroke="#edf0f5"></circle>';
+
+function trendChart() {
+  const days = Array.from({length:cfg.trendDays}, (_, i) => day(i - cfg.trendDays + 1));
+  const data = days.map(d => [d, tickets.filter(t => t.created === d).length, tickets.filter(t => t.closedAt === d).length]);
+  data.forEach((r, i) => { if (i) { r[1] += data[i - 1][1]; r[2] += data[i - 1][2]; } });
+  const max = Math.max(2, ...data.flatMap(r => [r[1], r[2]]));
+  const line = i => data.map((r, x) => `${x ? 'L' : 'M'}${(x + .5) / data.length * 1000} ${190 - r[i] / max * 180}`).join('');
+  const area = `${line(1)}L${(data.length - .5) / data.length * 1000} 190L${500 / data.length} 190Z`;
+  return panel('c8', `Masuk vs ditutup · kumulatif dalam ${cfg.trendDays} hari`, `<div class="legend"><span><i style="background:var(--s1)"></i>Masuk</span><span><i style="background:var(--s2)"></i>Selesai</span><span style="margin-left:auto">maks ${max}</span></div>
+    <div class="plot"><svg viewBox="0 0 1000 190" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" style="fill:#2a78d6;fill-opacity:.12;stroke:none"/><path d="${line(1)}" style="stroke:var(--s1)"/><path d="${line(2)}" style="stroke:var(--s2)"/></svg>
+    <div class="hit">${data.map(([d, a, b]) => `<div class="col" ${tip(`${fmt(d)}\nMasuk: ${a}\nSelesai: ${b}`)}></div>`).join('')}</div></div>
+    <div class="axis"><span>${fmt(days[0])}</span><span>${fmt(days.at(-1))}</span></div>`);
+}
+function donutChart() {
+  const data = LANES.map(([name, group], i) => ({name, group, color:COLORS[i], n:tickets.filter(t => group.includes(t.status)).length}));
+  const total = tickets.length; let start = 0;
+  const arcs = data.filter(d => d.n).map(d => { const p = d.n / total * 100, a = arc(Math.max(p - .8, .5), start, d.color, `${go2({quick:'semua', lane:d.name})} ${tip(`${d.name}: ${d.n}`)}`); start += p; return a; }).join('');
+  return panel('c4', 'Status', `<div class="donut"><svg viewBox="0 0 42 42">${track}${arcs}<text x="21" y="23.5" font-size="8">${total}</text></svg>
+    <div class="keys">${data.map(d => `<button ${go2({quick:'semua', lane:d.name})}><i style="background:${d.color}"></i>${d.name}<b>${d.n}</b></button>`).join('')}</div></div>`);
+}
+function priorityChart() {
+  const rows = [...PRIO, ''].map(p => [p, tickets.filter(t => !inactive(t) && (t.priority || '') === p).length]);
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return panel('c4', 'Prioritas aktif', `<div style="margin:auto 0">${rows.map(([p, n]) => `<button class="hbar" ${go2({quick:'aktif', priority:p || '-'})}><span>${esc(p || 'Belum diatur')}</span><span class="track">${n ? `<i style="width:${n / max * 100}%"></i>` : ''}</span><b>${n}</b></button>`).join('')}</div>`);
+}
+function gaugeChart() {
+  const list = tickets.filter(t => t.status === 'Closed' && t.closedAt && t.due), ok = list.filter(t => t.closedAt <= t.due).length;
+  const pct = list.length ? Math.round(ok / list.length * 100) : null;
+  return panel('c3', 'Selesai tepat waktu', `<div class="gauge"><svg viewBox="0 0 100 58"><path d="M10 50A40 40 0 0 1 90 50" style="stroke:#edf0f5"/>${pct ? `<path class="arc" d="M10 50A40 40 0 0 1 90 50" pathLength="100" stroke-dasharray="${pct} 100" style="stroke:var(--brand)"/>` : ''}<text x="50" y="48" font-size="15">${pct === null ? '—' : pct + '%'}</text></svg><small>${ok} dari ${list.length} tiket</small></div>`);
+}
+function ringChart() {
+  return panel('c5', 'Progres proyek', `<div class="rings">${Object.keys(PROJECTS).map(p => {
+    const all = tickets.filter(t => t.project === p), ok = all.filter(done).length, pct = all.length ? Math.round(ok / all.length * 100) : 0;
+    return `<button ${go2({quick:'semua', project:p})}><svg viewBox="0 0 42 42">${track}${pct ? arc(pct, 0, 'var(--s1)') : ''}<text x="21" y="24" font-size="8">${pct}%</text></svg><strong>${esc(p)}</strong><small>${all.filter(t => !inactive(t)).length} aktif</small></button>`;
+  }).join('')}</div>`);
+}
+function charts() {
+  const c = cfg.charts, out = [c.trend && trendChart(), c.status && donutChart(), c.priority && priorityChart(), c.ontime && gaugeChart(), c.project && ringChart()].filter(Boolean);
+  return out.length ? `<div class="charts">${out.join('')}</div>` : '';
+}
+
+function settings() {
+  const row = (kind, old, name, extra) => `<div class="srow ${extra === undefined ? 'one' : ''}" data-kind="${kind}" data-old="${esc(old)}"><input class="n" value="${esc(name)}" aria-label="Nama" placeholder="Nama" required maxlength="40">${extra ?? ''}<button type="button" class="btn sm" data-del aria-label="Hapus">✕</button></div>`;
+  const projectRow = (p, old = p.name) => row('projects', old, p.name, `<input class="x" value="${esc(p.code)}" placeholder="Kode" aria-label="Kode" required maxlength="5">`);
+  const prioRow = (p, old = p.name) => row('priorities', old, p.name, `<input class="x" type="number" min="0" max="365" value="${p.days}" aria-label="SLA hari" title="SLA (hari), 0 = tanpa target">`);
+  const userRow = (u, old = u.name) => row('users', old, u.name, `<input class="x" value="${esc(u.pin)}" placeholder="PIN" aria-label="PIN" required minlength="4" maxlength="12">`);
+  settings.blank = {users:() => userRow({name:'',pin:''}), projects:() => projectRow({name:'',code:''}), priorities:() => prioRow({name:'',days:7}), types:() => row('types','',''), sources:() => row('sources','','')};
+  const list = (kind, title, hint, html) => `<section class="panel"><h2>${title}</h2>${hint ? `<p class="fg"><small>${hint}</small></p>` : ''}<div id="list-${kind}">${html}</div><button type="button" class="btn sm" data-add="${kind}">+ Tambah</button></section>`;
+  const input = (id, label, value, extra = '') => `<div class="fg"><label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${extra}></div>`;
+  return `<div class="head"><h1>Pengaturan</h1></div>
+  <form id="settings">
+  <section class="panel"><h2 class="fg">Umum</h2><div class="grid2">
+    ${input('s-app','Nama aplikasi',cfg.appName,'required maxlength="30"')}${input('s-admin','Nama admin',cfg.adminName,'required maxlength="40"')}
+    ${input('s-pin','PIN admin',cfg.adminPin,'required inputmode="numeric" minlength="4" maxlength="12"')}${input('s-accent','Warna utama',cfg.accent,'type="color"')}
+    <div class="fg"><label for="s-quick">Filter awal daftar tiket</label><select id="s-quick">${opts(Object.keys(QUICK), cfg.defaultQuick, Object.fromEntries(Object.entries(QUICK).map(([k, v]) => [k, v[0]])))}</select></div>
+    <div class="fg"><label for="s-days">Rentang grafik tren</label><select id="s-days">${opts(['7','14','30'], String(cfg.trendDays), {7:'7 hari',14:'14 hari',30:'30 hari'})}</select></div></div>
+    <label>Grafik di Ringkasan</label><div class="row" style="justify-content:flex-start;gap:16px">${Object.entries({trend:'Tren',status:'Status',priority:'Prioritas',ontime:'Tepat waktu',project:'Proyek'}).map(([k, n]) => `<label><input type="checkbox" style="width:auto" data-chartopt="${k}" ${cfg.charts[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div></section>
+  <div class="pgrid">
+    ${list('users','Akun user','', cfg.users.map(u => userRow(u)).join(''))}
+    ${list('projects','Proyek','', cfg.projects.map(p => projectRow(p)).join(''))}
+    ${list('priorities','Prioritas & SLA','Angka = target (hari)', cfg.priorities.map(p => prioRow(p)).join(''))}
+    ${list('types','Jenis permintaan','', cfg.types.map(x => row('types', x, x)).join(''))}
+    ${list('sources','Sumber permintaan','', cfg.sources.map(x => row('sources', x, x)).join(''))}
+  </div>
+  <section class="panel"><h2 class="fg">Nama status</h2><div class="grid2">${Object.keys(DEFAULTS.labels).map(k => `<div class="fg"><label>${k}<input data-label="${k}" value="${esc(cfg.labels[k])}" required maxlength="30"></label></div>`).join('')}</div></section>
+  <button class="btn pri">Simpan pengaturan</button></form>
+  <section class="panel" style="margin-top:18px"><h2 class="fg">Data</h2><div class="row" style="justify-content:flex-start">
+    <button class="btn" data-data="export">Export backup (JSON)</button><label class="btn" style="margin:0">Import backup<input type="file" id="import" accept=".json" hidden></label>
+    <button class="btn" data-data="defaults">Pengaturan default</button><button class="btn" data-data="reset">Data contoh</button><button class="btn late" data-data="clear">Hapus semua tiket</button></div></section>`;
+}
+
+function saveSettings() {
+  const next = clone(cfg), renames = {};
+  const val = id => $(id).value.trim();
+  for (const kind of ['users','projects','priorities','types','sources']) {
+    const rows = [...document.querySelectorAll(`[data-kind="${kind}"]`)].map(r => ({old:r.dataset.old, name:r.querySelector('.n').value.trim(), x:r.querySelector('.x')?.value.trim()}));
+    const names = rows.map(r => r.name.toLowerCase());
+    if (!rows.length || names.includes('') || new Set(names).size !== names.length) return notify('Daftar tidak boleh kosong atau bernama kembar.');
+    const field = {users:'requester', projects:'project', priorities:'priority', types:'type', sources:'source'}[kind];
+    const olds = rows.map(r => r.old);
+    const removed = tickets.find(t => t[field] && (kind === 'projects' || kind === 'priorities' ? true : kind === 'users' && cfg.users.some(u => u.name === t[field])) && !olds.includes(t[field]));
+    if (removed) return notify(`"${removed[field]}" masih dipakai tiket, tidak bisa dihapus.`);
+    renames[field] = new Map(rows.filter(r => r.old && r.old !== r.name).map(r => [r.old, r.name]));
+    if (kind === 'users') {
+      if (rows.some(r => r.x.length < 4)) return notify('PIN minimal 4 karakter.');
+      if (names.includes(val('#s-admin').toLowerCase())) return notify('Nama user tidak boleh sama dengan admin.');
+      next.users = rows.map(r => ({name:r.name, pin:r.x}));
+    } else if (kind === 'projects') {
+      const codes = rows.map(r => r.x.toUpperCase());
+      if (codes.some(c => !/^[A-Z0-9]{1,5}$/.test(c)) || new Set(codes).size !== codes.length) return notify('Kode proyek harus unik, 1–5 huruf/angka.');
+      next.projects = rows.map(r => ({name:r.name, code:r.x.toUpperCase()}));
+    } else if (kind === 'priorities') next.priorities = rows.map(r => ({name:r.name, days:Math.max(0, parseInt(r.x, 10) || 0)}));
+    else next[kind] = rows.map(r => r.name);
+  }
+  Object.assign(next, {appName:val('#s-app'), adminName:val('#s-admin'), adminPin:val('#s-pin'), accent:val('#s-accent'), defaultQuick:val('#s-quick'), trendDays:Number(val('#s-days'))});
+  document.querySelectorAll('[data-chartopt]').forEach(i => next.charts[i.dataset.chartopt] = i.checked);
+  document.querySelectorAll('[data-label]').forEach(i => next.labels[i.dataset.label] = i.value.trim() || DEFAULTS.labels[i.dataset.label]);
+  tickets.forEach(t => Object.entries(renames).forEach(([f, m]) => { if (m.has(t[f])) t[f] = m.get(t[f]); }));
+  cfg = next; applyConfig(); filters = NOFILTER(); persist();
+  try { localStorage.setItem('projectdesk_settings', JSON.stringify(cfg)); notify('Pengaturan disimpan'); } catch { notify('Gagal menyimpan pengaturan.'); }
+  render();
+}
+
+function dataAction(kind) {
+  if (kind === 'export') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({cfg, tickets}, null, 2)], {type:'application/json'}));
+    a.download = `projectdesk-backup-${day()}.json`; a.click(); return;
+  }
+  if (kind === 'clear') { if (confirm('Hapus semua tiket? Tidak bisa dibatalkan.')) { tickets = []; persist(); render(); notify('Semua tiket dihapus'); } return; }
+  if (!confirm(kind === 'reset' ? 'Semua tiket diganti data contoh. Lanjut?' : 'Kembalikan pengaturan ke default? Nama yang sudah diubah di tiket tidak ikut kembali.')) return;
+  try { localStorage.removeItem(kind === 'reset' ? 'projectdesk_v1' : 'projectdesk_settings'); } catch {}
+  location.reload();
+}
+
+function matching() {
+  const q = filters.q.toLowerCase();
+  return visible().filter(t => QUICK[filters.quick][1](t)
+    && (!filters.lane || LANES.find(l => l[0] === filters.lane)?.[1].includes(t.status))
+    && (!filters.project || t.project === filters.project)
+    && (!filters.status || t.status === filters.status)
+    && (!filters.priority || (t.priority || '-') === filters.priority)
+    && (!q || `${t.id} ${t.title} ${t.requester} ${t.description}`.toLowerCase().includes(q)))
+    .sort((a, b) => rank(a) - rank(b) || b.created.localeCompare(a.created));
+}
+
+function listing() {
+  return header(isAdmin() ? 'Semua tiket' : 'Tiket saya') +
+    `<section class="panel"><div class="chips">${Object.entries(QUICK).map(([k, [name, fn]]) =>
+      `<button class="chip ${filters.quick === k ? 'on' : ''}" data-quick="${k}">${name} ${visible().filter(fn).length}</button>`).join('')}</div>
+    <div class="filters">
+      <input data-f="q" id="search" value="${esc(filters.q)}" placeholder="Cari tiket…" aria-label="Cari tiket">
+      <select data-f="project" aria-label="Proyek"><option value="">Semua proyek</option>${opts(Object.keys(PROJECTS), filters.project)}</select>
+      <select data-f="status" aria-label="Status"><option value="">Semua status</option>${opts(Object.keys(LABEL), filters.status, LABEL)}</select>
+      <select data-f="priority" aria-label="Prioritas"><option value="">Semua prioritas</option>${opts([...PRIO, '-'], filters.priority, {'-':'Belum ditentukan'})}</select>
+    </div><div id="results">${table(matching())}</div></section>`;
+}
+
+function board() {
+  return header('Papan kerja') +
+    `<div class="board">${LANES.map(([name, group], i) => {
+      const list = tickets.filter(t => group.includes(t.status)).sort((a, b) => rank(a) - rank(b));
+      return `<div class="lane" data-lane="${i}"><h2><span>${name}</span><span>${list.length}</span></h2>${list.map(t => `
+        <article class="task" draggable="true" tabindex="0" data-open="${esc(t.id)}">
+          <small>${esc(t.id)} · ${esc(t.project)}</small><strong>${esc(t.title)}</strong>
+          <span class="row">${pill(t.status)}${prio(t.priority)}</span>
+          <span class="row" style="margin-top:8px"><small>${esc(t.requester)}</small><small class="${late(t) ? 'late' : ''}">${t.due ? fmt(t.due) : ''}</small></span>
+          <select class="move" data-move="${esc(t.id)}" aria-label="Pindahkan">${opts(Object.keys(LABEL), t.status, LABEL)}</select>
+        </article>`).join('')}</div>`;
+    }).join('')}</div>`;
+}
+
+function projects() {
+  return header('Proyek') + `<div class="pgrid">${Object.keys(PROJECTS).map(p => {
+    const all = tickets.filter(t => t.project === p), ok = all.filter(done).length, pct = all.length ? Math.round(ok / all.length * 100) : 0;
+    return `<button class="panel proj" data-project="${esc(p)}"><h2>${esc(p)}</h2><div class="bar"><i style="width:${pct}%"></i></div>
+      <span class="row"><small>${all.filter(t => !inactive(t)).length} aktif · ${ok} selesai</small><small class="${all.some(late) ? 'late' : ''}">${all.filter(late).length} lewat target</small></span></button>`;
+  }).join('')}</div>`;
+}
+
+function form() {
+  return header(isAdmin() ? 'Catat tiket' : 'Buat tiket') +
+    `<form id="form" class="panel">
+    <div class="grid2"><div class="fg"><label for="project">Proyek</label><select id="project">${opts(Object.keys(PROJECTS))}</select></div>
+    <div class="fg"><label for="type">Jenis</label><select id="type">${opts(TYPES)}</select></div></div>
+    <div class="fg"><label for="title">Judul</label><input id="title" maxlength="120" required placeholder="Contoh: Grafik shift 2 tidak tampil"></div>
+    <div class="fg"><label for="desc">Deskripsi</label><textarea id="desc" maxlength="4000" required placeholder="Apa yang terjadi, langkah mengulanginya, dan hasil yang diharapkan"></textarea></div>
+    <div class="fg"><label for="file">Screenshot (opsional, maks. 1 MB)</label><input type="file" id="file" accept="image/*"></div>
+    ${isAdmin() ? `<div class="grid2">
+      <div class="fg"><label for="requester">Pemohon</label><select id="requester">${opts([...cfg.users.map(u => u.name), cfg.adminName])}</select></div>
+      <div class="fg"><label for="source">Sumber</label><select id="source">${opts(cfg.sources)}</select></div>
+      <div class="fg"><label for="priority">Prioritas</label><select id="priority"><option value="">Belum ditentukan</option>${opts(PRIO)}</select></div>
+      <div class="fg"><label for="due">Target selesai</label><input type="date" id="due" min="${day()}"></div></div>`
+    : ''}
+    <button class="btn pri">${isAdmin() ? 'Simpan tiket' : 'Kirim permintaan'}</button>
+    <button type="button" class="btn" data-go="tickets">Batal</button></form>`;
+}
+
+function detail(id) {
+  const t = visible().find(x => x.id === id);
+  if (!t) return '<div class="panel">Tiket tidak ditemukan. <button class="btn sm" data-go="tickets">Ke daftar tiket</button></div>';
+  return `<button class="btn sm" data-go="tickets" style="margin-bottom:14px">← Daftar tiket</button>
+  <div class="detail"><div>
+    <section class="panel"><div class="row"><small>${esc(t.id)} · ${esc(t.project)}</small>${pill(t.status)}</div>
+      <h1 style="margin:12px 0 8px">${esc(t.title)}</h1><p style="white-space:pre-wrap">${esc(t.description)}</p>
+      ${/^data:image\//.test(t.image || '') ? `<img class="shot" src="${esc(t.image)}" alt="Lampiran tiket">` : ''}
+      <p style="margin-top:14px"><small>${esc(t.requester)} · ${esc(t.type)} · via ${esc(t.source)} · dibuat ${fmt(t.created)}</small></p></section>
+    <section class="panel"><h2 style="margin-bottom:14px">Diskusi & riwayat</h2>
+      ${t.comments.map(c => `<div class="log ${c.system ? 'sys' : ''}"><strong>${esc(c.by)}</strong> <small>${esc(c.time)}</small><p>${esc(c.text)}</p></div>`).join('') || '<p class="fg">Belum ada aktivitas.</p>'}
+      <div class="fg"><textarea id="comment" aria-label="Komentar" placeholder="Tulis komentar…"></textarea></div>
+      <button class="btn pri sm" id="send">Kirim komentar</button></section></div>
+  <section class="panel">${isAdmin() ? `<h2 class="fg">Kelola tiket</h2>
+    <div class="fg"><label for="dstatus">Status</label><select id="dstatus">${opts(Object.keys(LABEL), t.status, LABEL)}</select></div>
+    <div class="fg"><label for="dprio">Prioritas</label><select id="dprio"><option value="">Belum ditentukan</option>${opts(PRIO, t.priority)}</select></div>
+    <div class="fg"><label for="ddue">Target selesai</label><input type="date" id="ddue" value="${esc(t.due)}"></div>
+    <button class="btn pri" id="save" style="width:100%">Simpan perubahan</button>`
+  : `<h2 class="fg">Informasi tiket</h2><p class="fg">Status<br>${pill(t.status)}</p><p class="fg">Prioritas<br>${prio(t.priority)}</p><p class="fg">Target selesai<br><strong>${fmt(t.due)}</strong></p>
+    ${t.status === 'Done' ? '<p class="fg">Sudah sesuai?</p><div class="row"><button class="btn pri" data-confirm="Closed">Ya, tutup tiket</button><button class="btn" data-confirm="Reopened">Buka lagi</button></div>' : ''}`}
+  </section></div>`;
+}
+
+let lastView;
+function countUp() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  document.querySelectorAll('[data-count]').forEach(el => { const n = +el.dataset.count, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 600); el.textContent = Math.round(n * k); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step); });
+}
+function render() {
+  $('#login').hidden = logged; $('.app').hidden = !logged; $('#mnav').hidden = !logged;
+  document.title = cfg.appName;
+  if (!logged) { $('#view').innerHTML = $('#nav').innerHTML = $('#mnav').innerHTML = ''; $('#tip').textContent = ''; if (!$('#login-form')) $('#login').innerHTML = loginView(); return; }
+  $('#login').innerHTML = '';
+  $('#me').textContent = isAdmin() ? cfg.adminName : userName;
+  let {page, id} = route();
+  if (!isAdmin() && ['board','projects','settings'].includes(page)) page = 'dashboard';
+  const nav = isAdmin()
+    ? [['dashboard','home','Ringkasan'],['tickets','list','Semua tiket'],['board','board','Papan kerja'],['projects','folder','Proyek'],['settings','gear','Pengaturan']]
+    : [['dashboard','home','Beranda'],['tickets','list','Tiket saya'],['new','plus','Buat tiket']];
+  const pending = tickets.filter(review).length;
+  const html = nav.map(([p, i, name]) => `<button data-go="${p}" class="${page === p ? 'on' : ''}">${icon(i)}<span>${name}</span>${isAdmin() && p === 'tickets' && pending ? `<span class="count">${pending}</span>` : ''}</button>`).join('');
+  $('#nav').innerHTML = $('#mnav').innerHTML = html;
+  $('#who').innerHTML = `<span class="ava">${esc((isAdmin() ? cfg.adminName : userName).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span><div><strong>${esc(isAdmin() ? cfg.adminName : userName)}</strong><br><small>${isAdmin() ? 'Administrator' : 'Pengguna'}</small></div>`;
+  $('#appname').textContent = cfg.appName; $('#tip').textContent = '';
+  $('#view').innerHTML = {dashboard, tickets:listing, board, projects, settings, new:form, detail:() => detail(id)}[page]?.() ?? dashboard();
+  const key = role + location.hash, fresh = key !== lastView; lastView = key;
+  $('#view').classList.remove('enter');
+  if (fresh) { void $('#view').offsetWidth; $('#view').classList.add('enter'); countUp(); }
+}
+
+function create(image) {
+  const project = $('#project').value, prefix = PROJECTS[project];
+  const n = Math.max(0, ...tickets.filter(t => t.id.startsWith(prefix + '-')).map(t => Number(t.id.split('-')[1]) || 0)) + 1;
+  const t = mk(`${prefix}-${String(n).padStart(3, '0')}`, project, $('#title').value.trim(), $('#type').value,
+    isAdmin() ? $('#requester').value.trim() : userName, isAdmin() ? $('#source').value : 'Portal', 'Submitted',
+    isAdmin() ? $('#priority').value : '', isAdmin() ? $('#due').value : '', day(), $('#desc').value.trim());
+  // SLA is advisory only; admin owns the committed due date.
+  const sla = cfg.priorities.find(p => p.name === t.priority)?.days;
+  if (sla) t.suggestedDue = day(sla);
+  if (image) t.image = image;
+  tickets.unshift(t);
+  if (!persist()) { tickets.shift(); return; }
+  go('detail/' + t.id); notify(`Tiket ${t.id} dibuat`);
+}
+
+const current = () => tickets.find(t => t.id === route().id);
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-go],[data-open],[data-quick],[data-project],[data-logout],[data-confirm],[data-chart],[data-add],[data-del],[data-data],#save,#send');
+  if (!el || e.target.closest('.move')) return;
+  const d = el.dataset;
+  if (d.chart) { const f = JSON.parse(d.chart); openList(f.quick, f); }
+  else if (d.add) $('#list-' + d.add).insertAdjacentHTML('beforeend', settings.blank[d.add]());
+  else if ('del' in d) el.parentElement.remove();
+  else if (d.data) dataAction(d.data);
+  else if (d.go) go(d.go);
+  else if (d.open) go('detail/' + d.open);
+  else if (d.quick) openList(d.quick);
+  else if (d.project) openList('semua', {project:d.project});
+  else if ('logout' in d) { setSession(null); history.replaceState(null, '', location.pathname); render(); }
+  else if (d.confirm) { setStatus(current(), d.confirm); persist(); render(); }
+  else if (el.id === 'save') {
+    const t = current(), p = $('#dprio').value, due = $('#ddue').value;
+    setStatus(t, $('#dstatus').value);
+    let auto = due;
+    if (p !== t.priority) { log(t, `Prioritas: ${p || 'dikosongkan'}`); t.priority = p;
+      const sla = cfg.priorities.find(x => x.name === p)?.days; t.suggestedDue = sla ? day(sla) : '';  }
+    if (auto !== t.due) { log(t, `Target: ${auto ? fmt(auto) : 'dikosongkan'}`); t.due = auto; }
+    if (persist()) notify('Perubahan disimpan'); render();
+  } else {
+    const text = $('#comment').value.trim();
+    if (!text) return notify('Tulis komentar dulu');
+    log(current(), text, false); persist(); render();
+  }
+});
+
+document.addEventListener('input', e => {
+  const key = e.target.dataset.f;
+  if (!key) return;
+  filters[key] = e.target.value;
+  // Memilih status tertentu menampilkan semua, supaya hasil tidak tersembunyi oleh chip aktif
+  if (key === 'status' && filters.status) { filters.quick = 'semua'; return render(); }
+  $('#results').innerHTML = table(matching());
+});
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'login-form') return login();
+  if (!logged) return;
+  if (e.target.id === 'settings') return saveSettings();
+  if (!$('#title').value.trim() || !$('#desc').value.trim()) return notify('Judul dan deskripsi wajib diisi.');
+  const file = $('#file').files[0];
+  if (!file) return create();
+  if (file.size > 1024 * 1024) return notify('Ukuran gambar maksimal 1 MB.');
+  const reader = new FileReader();
+  reader.onload = () => create(reader.result);
+  reader.readAsDataURL(file);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('tr[data-open],article[data-open]')) go('detail/' + e.target.dataset.open);
+  if (e.key === '/' && !e.target.matches('input,textarea,select')) { e.preventDefault(); go('tickets'); setTimeout(() => $('#search')?.focus(), 50); }
+});
+
+document.addEventListener('mousemove', e => {
+  const el = e.target.closest?.('[data-tip]'), box = $('#tip');
+  box.textContent = el ? el.dataset.tip : '';
+  if (el) { box.style.left = Math.min(e.clientX + 12, innerWidth - 180) + 'px'; box.style.top = e.clientY + 12 + 'px'; }
+});
+
+document.addEventListener('change', async e => {
+  if (e.target.dataset.move) { setStatus(tickets.find(t => t.id === e.target.dataset.move), e.target.value); persist(); return render(); }
+  if (e.target.id !== 'import') return;
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    const ok = Array.isArray(data.tickets) && data.tickets.every(t => ['id','title','project','status','created'].every(k => typeof t[k] === 'string') && Array.isArray(t.comments));
+    const c = merge(data.cfg);
+    if (!ok || !['users','projects','priorities','types','sources'].every(k => Array.isArray(c[k]) && c[k].length) || !/^#[0-9a-f]{6}$/i.test(c.accent)) throw new Error('format');
+    if (!confirm('Data sekarang akan diganti isi backup. Lanjut?')) return;
+    localStorage.setItem('projectdesk_v1', JSON.stringify(data.tickets));
+    localStorage.setItem('projectdesk_settings', JSON.stringify(c));
+    location.reload();
+  } catch { notify('File backup tidak valid.'); }
+});
+
+let dragged;
+document.addEventListener('dragstart', e => { dragged = e.target.closest('.task')?.dataset.open; if (dragged) e.dataTransfer.setData('text/plain', dragged); });
+document.addEventListener('dragover', e => { const l = e.target.closest('.lane'); if (l && dragged) { e.preventDefault(); l.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const l = e.target.closest('.lane'); if (l && !l.contains(e.relatedTarget)) l.classList.remove('over'); });
+document.addEventListener('dragend', () => { dragged = null; document.querySelectorAll('.lane.over').forEach(l => l.classList.remove('over')); });
+document.addEventListener('drop', e => {
+  const lane = e.target.closest('.lane');
+  if (!lane || !dragged) return;
+  e.preventDefault();
+  const t = tickets.find(x => x.id === dragged), [, group, target] = LANES[lane.dataset.lane];
+  if (t && !group.includes(t.status)) { setStatus(t, target); persist(); notify(`${t.id} → ${LABEL[target]}`); }
+  dragged = null; render();
+});
+
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+render();
+})();
+</script>
+</body>
+</html>

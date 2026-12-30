@@ -1,0 +1,53 @@
+{
+  "name": "projectdesk",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "dev": "npm run build -w @pd/shared && npm run build -w @pd/web && node --watch --env-file-if-exists=.env --import tsx apps/api/src/server.ts",
+    "dev:mem": "npm run build -w @pd/shared && npm run build -w @pd/web && tsx apps/api/src/devtools/memServer.ts",
+    "prestart": "npm run build",
+    "start": "node --env-file=.env apps/api/dist/server.js",
+    "build": "npm run build -w @pd/shared && npm run build -w @pd/api && npm run build -w @pd/web",
+    "typecheck": "npm run build -w @pd/shared && tsc -p apps/api --noEmit && tsc -p scripts",
+    "test": "npm run build -w @pd/shared && npm run build -w @pd/web && vitest run",
+    "test:unit": "vitest run packages/shared",
+    "test:integration": "npm run build -w @pd/shared && npm run build -w @pd/web && vitest run apps/api",
+    "test:e2e": "python scripts/e2e/style_parity.py && python scripts/e2e/flows.py",
+    "db:migrate": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m apps/api/migrations -d PROJECTDESK_DATABASE_URL --migration-file-language sql",
+    "db:migrate:down": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js down -m apps/api/migrations -d PROJECTDESK_DATABASE_URL --migration-file-language sql",
+    "db:seed:admin": "node --env-file-if-exists=.env --import tsx scripts/createAdmin.ts",
+    "db:seed:dev": "node --env-file-if-exists=.env --import tsx scripts/seedDevFixture.ts",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "allowScripts": {
+    "argon2": true,
+    "esbuild": true
+  },
+  "dependencies": {
+    "argon2": "^0.45.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.22.3",
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^4.17.25",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "pg-mem": "^3.0.14",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
