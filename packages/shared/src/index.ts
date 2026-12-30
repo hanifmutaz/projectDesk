@@ -202,7 +202,10 @@ export function planSettings(input: SettingsInput, cur: CurrentState): SettingsP
 export function normalizeSettings(raw: unknown): Settings {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
   const d = DEFAULT_SETTINGS;
-  const arr = <T>(v: unknown, ok: (x: any) => boolean, fb: T[]): T[] => (Array.isArray(v) && v.length && v.every(ok) ? (v as T[]) : JSON.parse(JSON.stringify(fb)));
+  const arr = <T>(v: unknown, ok: (x: any) => boolean, fb: T[]): T[] => {
+    const good = Array.isArray(v) ? v.filter(ok) : [];
+    return good.length ? (good as T[]) : JSON.parse(JSON.stringify(fb));
+  };
   return {
     appName: typeof s.appName === 'string' && s.appName.trim() ? s.appName.trim().slice(0, LIMITS.appName) : d.appName,
     accent: typeof s.accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : d.accent,
