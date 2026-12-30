@@ -37,6 +37,19 @@ export async function assertIntegrations(q: Q, s: Settings) {
   }
 }
 
+/** Pasang lagi asal integrasi setelah tiket disisipkan ulang (import backup). Kode + pemohon harus sama. */
+export async function restoreLinks(q: Q) {
+  const r = await q.query<{ code: string; origin_integration: number; ext_user_id: string; context: unknown; requester: string }>(
+    'SELECT code, origin_integration, ext_user_id, context, requester FROM integration_links',
+  );
+  for (const l of r.rows) {
+    await q.query(
+      'UPDATE tickets SET origin_integration = $3, ext_user_id = $4, context = $5::jsonb WHERE code = $1 AND requester = $2',
+      [l.code, l.requester, l.origin_integration, l.ext_user_id, JSON.stringify(l.context)],
+    );
+  }
+}
+
 /** Batas tulis per integrasi (anti-spam): 60 permintaan / 10 menit. */
 class WriteLimiter {
   private hits = new Map<number, number[]>();
@@ -120,6 +133,8 @@ export function integrationsRouter({ pool, env }: { pool: Pool; env: Env }) {
       await insertTicket(c, { code, project: project.name, title, type, requester: userName, source, status: 'Submitted', priority: '',
         due: null, suggestedDue: null, created: d, description, department: i.department });
       await c.query('UPDATE tickets SET origin_integration = $2, ext_user_id = $3, context = $4::jsonb WHERE code = $1', [code, i.id, userId, JSON.stringify(ctx)]);
+      await c.query('INSERT INTO integration_links (code, origin_integration, ext_user_id, context, requester) VALUES ($1, $2, $3, $4::jsonb, $5)',
+        [code, i.id, userId, JSON.stringify(ctx), userName]);
       await addEvent(c, code, userName, `Tiket dibuat via ${i.name}`, true);
       if (image) await c.query('INSERT INTO ticket_images (ticket_code, mime, data_b64) VALUES ($1, $2, $3)', [code, image.mime, image.b64]);
       return code;

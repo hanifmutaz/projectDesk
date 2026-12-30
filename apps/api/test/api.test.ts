@@ -285,3 +285,38 @@ describe('settings & data', () => {
     expect(r.headers['content-security-policy']).toContain("script-src 'self'");
   });
 });
+
+describe('integrations', () => {
+  const key = 'pdk_' + 'a'.repeat(43);
+  const auth = { Authorization: `Bearer ${key}` };
+  let pool: any;
+  beforeEach(async () => {
+    pool = await freshPool();
+    await pool.query('INSERT INTO accounts (name, role, pin_hash, department) VALUES ($1, $2, $3, $4)', ['Hanif Mutaz', 'admin', 'h:1234', '']);
+    await bootCheck(pool);
+    const { createHash } = await import('node:crypto');
+    const s = (await pool.query('SELECT data FROM app_settings WHERE id = 1')).rows[0].data;
+    await pool.query('INSERT INTO integrations (name, key_hash, project_code, department) VALUES ($1, $2, $3, $4)',
+      ['PM', createHash('sha256').update(key).digest('hex'), s.projects[0].code, s.departments[0]]);
+    app = createApp({ pool, env: { ...readEnv({}), tz: TZ, allowSampleData: false }, hasher: fake });
+  });
+  const create = () => request(app).post('/api/integrations/tickets').set(auth)
+    .send({ user: { id: 7, name: 'Operator' }, title: 'Judul', description: 'Isi' });
+
+  it('rejects requests without a valid key', async () => {
+    expect((await request(app).get('/api/integrations/tickets?userId=7')).status).toBe(401);
+  });
+  it('only shows a ticket to the user who created it', async () => {
+    const id = (await create()).body.ticket.id;
+    expect((await request(app).get(`/api/integrations/tickets/${id}?userId=7`).set(auth)).status).toBe(200);
+    expect((await request(app).get(`/api/integrations/tickets/${id}?userId=8`).set(auth)).status).toBe(404);
+  });
+  it('keeps the integration origin after a backup import', async () => {
+    const id = (await create()).body.ticket.id;
+    const a = await admin();
+    const exp = (await a.get('/api/admin/export')).body;
+    const r = await a.post('/api/admin/import').set(H).send({ cfg: exp.cfg, tickets: exp.tickets });
+    expect(r.status).toBe(200);
+    expect((await request(app).get(`/api/integrations/tickets/${id}?userId=7`).set(auth)).status).toBe(200);
+  });
+});

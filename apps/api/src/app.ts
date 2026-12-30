@@ -12,7 +12,7 @@ import {
 } from './repo.js';
 import { LoginLimiter, SECURITY_HEADERS, SESSION_COOKIE, createSession, dropSession, parseImage, sessionAccount, type Hasher } from './security.js';
 import { sampleTickets } from './sample.js';
-import { assertIntegrations, integrationsRouter } from './integrations.js';
+import { assertIntegrations, integrationsRouter, restoreLinks } from './integrations.js';
 import type { Env } from './env.js';
 
 type Me = Account & { sid: string };
@@ -342,6 +342,7 @@ export function createApp({ pool, env, hasher }: Deps) {
         for (const cm of t.comments) await addEvent(c, t.code, cm.by, cm.text, cm.system, cm.at ? null : cm.time ?? null, cm.at);
         if (t.image) await c.query('INSERT INTO ticket_images (ticket_code, mime, data_b64) VALUES ($1, $2, $3)', [t.code, t.image.mime, t.image.b64]);
       }
+      await restoreLinks(c);
       await bumpSequences(c, tickets.map((t) => t.code));
       await putSettings(c, settings);
       await assertIntegrations(c, settings);
